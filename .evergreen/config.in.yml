@@ -926,6 +926,9 @@ tasks:
             - .evergreen/run-oidc-tests-k8s.sh
 
   - name: "oidc-auth-test-azure-latest"
+    # TODO(NODE-8042): its task group (testazureoidc_task_group) is not used by any variant.
+    # Disabled so Evergreen does not warn about an unused task. Remove when the group is re-enabled.
+    disable: true
     commands:
       - func: "install dependencies"
       - command: subprocess.exec
@@ -998,6 +1001,9 @@ tasks:
             - .evergreen/run-oidc-tests-gcp.sh
 
   - name: "test-aws-lambda-deployed"
+    # TODO(NODE-7425): its task group (test_atlas_task_group) is not used by any variant.
+    # Disabled so Evergreen does not warn about an unused task. Remove when the group is re-enabled.
+    disable: true
     commands:
       - command: expansions.update
         type: setup
