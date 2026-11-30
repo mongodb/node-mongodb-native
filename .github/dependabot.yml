@@ -23,7 +23,7 @@ updates:
         versions: [">=11.0.0"]
       # we ignore TS as a part of quarterly dependency updates.
       - dependency-name: "typescript"
-      # prettier is pinned to an exact version. Newer releases (3.9.10 was checked)
+      # NODE-8041: prettier is pinned to an exact version. Newer releases (3.9.10 was checked)
       # reformat existing code, so it is updated in a separate PR.
       - dependency-name: "prettier"
       # NODE-3773: sinon 19+ breaks the srv polling unit tests
@@ -38,10 +38,8 @@ updates:
       # chalk 6+ requires Node 22 (NODE-7706).
       - dependency-name: "chalk"
         versions: [">=6.0.0"]
-      # js-yaml 5 no longer expands the YAML merge keys that .evergreen/config.in.yml uses.
-      - dependency-name: "js-yaml"
-        versions: [">=5.0.0"]
-      # @types/node 24+ breaks the cursor stream type tests, 25+ also the WebCrypto typings in aws4.ts.
+      # NODE-7622: @types/node 24+ breaks the cursor.stream() type test.
+      # 25+ also breaks the Uint8Array typings in aws4.ts and state_machine.ts.
       - dependency-name: "@types/node"
         versions: [">=23.0.0"]
 
