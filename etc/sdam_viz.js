@@ -8,7 +8,7 @@ const { MongoClient } = require('../src');
 const { calculateDurationInMs, arrayStrictEqual, errorStrictEqual, processTimeMS } = require('../src/utils');
 
 const util = require('util');
-const chalk = require('chalk');
+const chalk = require('chalk').default;
 const argv = require('yargs')
   .usage('Usage: $0 [options] <connection string>')
   .demandCommand(1)

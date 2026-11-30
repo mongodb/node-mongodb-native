@@ -1,4 +1,4 @@
-const chalk = require('chalk');
+const chalk = require('chalk').default;
 const { List } = require('../../mongodb');
 const { createHistogram } = require('perf_hooks');
 const { process } = require('process');

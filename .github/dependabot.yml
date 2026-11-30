@@ -29,6 +29,21 @@ updates:
       # NODE-3773: sinon 19+ breaks the srv polling unit tests
       - dependency-name: "sinon"
         versions: [">=19.0.0"]
+      # @types/sinon follows the sinon major version (NODE-3773).
+      - dependency-name: "@types/sinon"
+        versions: [">=18.0.0"]
+      # ESLint 10 only reads eslint.config.* files, and this repo uses .eslintrc.json (NODE-7822, NODE-7817).
+      - dependency-name: "eslint"
+        versions: [">=10.0.0"]
+      # chalk 6+ requires Node 22 (NODE-7706).
+      - dependency-name: "chalk"
+        versions: [">=6.0.0"]
+      # js-yaml 5 no longer expands the YAML merge keys that .evergreen/config.in.yml uses.
+      - dependency-name: "js-yaml"
+        versions: [">=5.0.0"]
+      # @types/node 24+ breaks the cursor stream type tests, 25+ also the WebCrypto typings in aws4.ts.
+      - dependency-name: "@types/node"
+        versions: [">=23.0.0"]
 
       # ignore all peer dependencies
       - dependency-name: "@aws-sdk/credential-providers"
