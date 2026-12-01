@@ -615,9 +615,11 @@ describe('client metadata module', () => {
           sinon.stub(os, 'type').returns('a'.repeat(512));
         });
 
-        it('omits os information', async () => {
-          const metadata = await makeClientMetadata([], { runtime });
-          expect(metadata).to.not.have.property('os');
+        it('throws an error', async () => {
+          const error = await makeClientMetadata([], { runtime }).catch(e => e);
+          expect(error)
+            .to.be.instanceOf(MongoInvalidArgumentError)
+            .to.match(/Unable to include os\.type, metadata cannot exceed 512 bytes/);
         });
       });
     });
