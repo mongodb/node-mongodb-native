@@ -173,7 +173,11 @@ export async function makeClientMetadata(
 
   // 3. Set os.type
   // os.type is never omitted, so it is added before platform (the spec truncates platform last)
-  fit('os', osInfo);
+  if (!fit('os', osInfo)) {
+     throw new MongoInvalidArgumentError(
+      'Unable to include os.type, metadata cannot exceed 512 bytes'
+    );
+  }
 
   let runtimeInfo = getRuntimeInfo();
   // This is where we handle additional driver info added after client construction.
