@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [7.10.0](https://github.com/mongodb/node-mongodb-native/compare/v7.9.1...v7.10.0) (2026-12-03)
+
+
+### Features
+
+* **NODE-7875:** environment variables in the handshake metadata ([#5052](https://github.com/mongodb/node-mongodb-native/issues/5052)) ([1721c9a](https://github.com/mongodb/node-mongodb-native/commit/1721c9a3f76631d02074a0894337ef7227536e0a))
+
 ## [7.9.1](https://github.com/mongodb/node-mongodb-native/compare/v7.9.0...v7.9.1) (2026-11-19)
 
 
