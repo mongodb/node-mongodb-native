@@ -56,10 +56,10 @@
 
 ## Maintainers
 
-- Bailey Pearson <<bailey.pearson@mongodb.com>>
 - Daria Pardue <<daria.pardue@mongodb.com>>
-- Durran Jordan <<durran@gmail.com>>
+- Johnathan Martell <<johnathan.martell@mongodb.com>>
 - Pavel Safronov <<pavel.safronov@mongodb.com>>
+- Sean Milligan <<sean.milligan@mongodb.com>> 
 - Sergey Zelenov <<sergey.zelenov@mongodb.com>>
 
 ## Community Types
