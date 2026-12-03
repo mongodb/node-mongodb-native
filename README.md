@@ -70,7 +70,7 @@ Core Server (i.e. SERVER) project are **public**.
 
 ### Support / Feedback
 
-For issues with, questions about, or feedback for the Node.js driver, please look into our [support channels](https://www.mongodb.com/docs/manual/support). Please do not email any of the driver developers directly with issues or questions - you're more likely to get an answer on the [MongoDB Community Forums](https://community.mongodb.com/tags/c/drivers-odms-connectors/7/node-js-driver).
+For issues with, questions about, or feedback for the Node.js driver, please look into our [support channels](https://www.mongodb.com/docs/manual/support). Please do not email any of the driver developers directly with issues or questions - you're more likely to get an answer on the [MongoDB Community on Reddit](https://www.reddit.com/r/MongoDB_Official/).
 
 ### Change Log
 
@@ -142,7 +142,7 @@ The MongoDB driver can optionally be enhanced by the following feature packages:
 
 Maintained by MongoDB:
 
-- Zstd network compression - [@mongodb-js/zstd](https://github.com/mongodb-js/zstd)
+- Zstd network compression - [@mongodb-js/zstd](https://github.com/mongodb-js/zstd) (only needed on Node.js versions earlier than 22.15.0, later versions have zstd built in)
 - MongoDB field level and queryable encryption - [mongodb-client-encryption](https://github.com/mongodb/libmongocrypt#readme)
 - GSSAPI / SSPI / Kerberos authentication - [kerberos](https://github.com/mongodb-js/kerberos)
 

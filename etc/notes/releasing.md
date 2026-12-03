@@ -13,7 +13,7 @@
   - [Packages](#packages)
 
 > [!NOTE]
-> _Last updated: Oct 1, 2025_
+> _Last updated: Nov 12, 2026_
 
 ## Pre-requisites
 
@@ -78,7 +78,9 @@ The MongoDB driver can now generate a cup of joe.
     - Check the JIRA release to make sure all work tagged for this release has been completed.
     - Check CI for failures.
     - Check the performance metrics to make sure there are no regressions.
-1. On slack notify `#node-driver-docs`, `#nodejs-devtools`, and `#mongoose` that we intend to publish a release.
+1. Announce the upcoming release on Slack by running the **Node Driver pre-release announcements** workflow.
+    - Find it in the team slack channel, under the **Workflows** tab.
+    - The workflow posts the announcement to every channel that should hear about an upcoming driver release, so you do not need to post to those channels yourself.
     - You may skip this step if you are releasing a package other than the driver.
 1. **If there are new or changed experimental features**, update `EXPERIMENTAL_FEATURES.md`
     - Add descriptions for any new `@experimental` features
@@ -102,11 +104,6 @@ The MongoDB driver can now generate a cup of joe.
         - You may need to stash/rebase depending on where the tag was, see [etc/docs/README.md](etc/docs/README.md)
 1. Announce it!
     - Post an update about the newly released versions to `#nodejs` channel in Slack
-    - If releasing the driver, post to the community forums about the new release
-    - [Example 6.0.0 post](https://www.mongodb.com/community/forums/t/mongodb-nodejs-driver-6-0-0-released/241691)
-        - Copy what was in the release highlights section of your GitHub release post
-        - Topic: node-js
-        - Category: About the Community Product & Driver Announcements
 1. Mark the [fix version as released in JIRA](https://jira.mongodb.org/projects/NODE?selectedItem=com.atlassian.jira.jira-projects-plugin%3Arelease-page&status=unreleased).
 
 ### Authentication

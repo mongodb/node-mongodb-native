@@ -2,6 +2,47 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [7.9.1](https://github.com/mongodb/node-mongodb-native/compare/v7.9.0...v7.9.1) (2026-11-19)
+
+
+### Bug Fixes
+
+* **NODE-7799:** keep credential values out of errors and option output ([74ac2bb](https://github.com/mongodb/node-mongodb-native/commit/74ac2bb852dac4ac44b935ef9f23ebc79f3b0438))
+* **NODE-7828:** reject NUL characters in PLAIN credentials ([9796332](https://github.com/mongodb/node-mongodb-native/commit/9796332f04f328bb9405b39842f0eb6c20bb5fbf))
+
+## [7.9.0](https://github.com/mongodb/node-mongodb-native/compare/v7.8.0...v7.9.0) (2026-11-12)
+
+
+### Features
+
+* **NODE-7743:** deprecate SelectServerOptions ([#5108](https://github.com/mongodb/node-mongodb-native/issues/5108)) ([b22b432](https://github.com/mongodb/node-mongodb-native/commit/b22b43225768d0e84f0e8ed1e89af4dbbd711f01))
+* **NODE-7968:** un-deprecate single parameter overload of `createIndex` ([#5106](https://github.com/mongodb/node-mongodb-native/issues/5106)) ([18f21e5](https://github.com/mongodb/node-mongodb-native/commit/18f21e5b51426224fb01b7feac8882930eb17bc2))
+
+
+### Bug Fixes
+
+* **NODE-6517:** drop indexes swallowing errors ([#5100](https://github.com/mongodb/node-mongodb-native/issues/5100)) ([035bffb](https://github.com/mongodb/node-mongodb-native/commit/035bffb01b7f0bc1990a292ab53cdfd909d6d2a2))
+* **NODE-7848:** honor Node's process-level autoSelectFamily default ([#5107](https://github.com/mongodb/node-mongodb-native/issues/5107)) ([7d64ea2](https://github.com/mongodb/node-mongodb-native/commit/7d64ea2c6452e67ed9ec8736fe68eeed4124d41d))
+
+## [7.8.0](https://github.com/mongodb/node-mongodb-native/compare/v7.7.0...v7.8.0) (2026-10-30)
+
+
+### Features
+
+* **NODE-6893:** Distinguish between command-level options and index-level options when creating indexes ([#5012](https://github.com/mongodb/node-mongodb-native/issues/5012)) ([ca0e451](https://github.com/mongodb/node-mongodb-native/commit/ca0e451a70f8fcc5980b9007c819533fde1c0062))
+* **NODE-7097:** use Node.js built-in zstd when available ([#5073](https://github.com/mongodb/node-mongodb-native/issues/5073)) ([b7eb8fd](https://github.com/mongodb/node-mongodb-native/commit/b7eb8fd14e2c0de44f8c87aa789d363e03ead651))
+* **NODE-7657:** remove [@experimental](https://github.com/experimental) tags from no-longer-experimental features ([#5058](https://github.com/mongodb/node-mongodb-native/issues/5058)) ([694a848](https://github.com/mongodb/node-mongodb-native/commit/694a848f0ea208489a72543e7f0e3c33caf10418))
+* **NODE-7830:** add srvAllowedHostsSuffix and srvHostValidator options ([#5065](https://github.com/mongodb/node-mongodb-native/issues/5065)) ([19e2d3b](https://github.com/mongodb/node-mongodb-native/commit/19e2d3b83768d78754de6332345303c95b9f67eb))
+* **NODE-7958:** make timeoutMS a no-op and deprecate it ([#5085](https://github.com/mongodb/node-mongodb-native/issues/5085)) ([8345fe1](https://github.com/mongodb/node-mongodb-native/commit/8345fe18cc7a22028e662c590ce49b1c48ded9bc))
+
+
+### Bug Fixes
+
+* **NODE-7643:** preserve $meta direction in [field, direction] sort pair ([#4988](https://github.com/mongodb/node-mongodb-native/issues/4988)) ([16136bb](https://github.com/mongodb/node-mongodb-native/commit/16136bb34b10c48eba2a9092d6a4d27edbb10ab2))
+* **NODE-7659:** key unordered bulk insertedIds by originating operation index ([#4989](https://github.com/mongodb/node-mongodb-native/issues/4989)) ([df513cf](https://github.com/mongodb/node-mongodb-native/commit/df513cfa5e92a9ab40fe2606074298a15fecee88))
+* **NODE-7764:** use $eq to match file IDs in GridFS queries ([#5068](https://github.com/mongodb/node-mongodb-native/issues/5068)) ([218b6d7](https://github.com/mongodb/node-mongodb-native/commit/218b6d71624c80b87b5ca1748313cebe4d5e32d1))
+* **NODE-7881:** hello command is compressed ([#5072](https://github.com/mongodb/node-mongodb-native/issues/5072)) ([399045a](https://github.com/mongodb/node-mongodb-native/commit/399045a6a89c038bbfee7145a4bbc46152066e4b))
+
 ## [7.7.0](https://github.com/mongodb/node-mongodb-native/compare/v7.6.0...v7.7.0) (2026-09-18)
 
 

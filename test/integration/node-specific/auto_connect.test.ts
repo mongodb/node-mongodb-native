@@ -409,7 +409,7 @@ describe('When executing an operation for the first time', () => {
     describe(`#dropIndexes()`, () => {
       it('should connect the client', async () => {
         const c = client.db().collection('test');
-        await c.dropIndexes().catch(() => null);
+        await c.dropIndexes();
         expect(client).to.have.property('topology').that.is.instanceOf(Topology);
       });
     });
@@ -826,6 +826,11 @@ describe('When executing an operation for the first time', () => {
 
   describe('when CSOT is enabled', function () {
     let client: MongoClient;
+
+    before(function () {
+      this.skipReason = 'NODE-7958: timeoutMS is a no-op';
+      this.skip();
+    });
 
     beforeEach(async function () {
       client = this.configuration.newClient({ timeoutMS: 500 });

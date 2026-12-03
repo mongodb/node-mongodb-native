@@ -23,6 +23,10 @@ const {
   GRAVITON_OS
 } = require('./ci_matrix_constants');
 
+// TODO(NODE-7962): revert to 'latest' after node v27 support is added to the driver as, currently
+// the driver is not compatible
+const LATEST_NODE_VERSION = 26;
+
 const OPERATING_SYSTEMS = [
   {
     name: DEFAULT_OS,
@@ -99,7 +103,7 @@ function makeTask({
     commands: [
       updateExpansions(baseExpansions),
       { func: 'install dependencies' },
-      { func: 'bootstrap mongo-orchestration' },
+      { func: 'run mongodb' },
       { func: 'run tests' }
     ]
   };
@@ -136,7 +140,7 @@ BASE_TASKS.push({
       CLIENT_ENCRYPTION: 'true'
     }),
     { func: 'install dependencies' },
-    { func: 'bootstrap mongo-orchestration' },
+    { func: 'run mongodb' },
     { func: 'run tests' }
   ]
 });
@@ -184,7 +188,7 @@ TASKS.push(
           TEST_CSFLE: 'false'
         }),
         { func: 'install dependencies' },
-        { func: 'bootstrap mongo-orchestration' },
+        { func: 'run mongodb' },
         { func: 'start-load-balancer' },
         { func: 'run-lb-tests' },
         { func: 'stop-load-balancer' }
@@ -220,7 +224,7 @@ TASKS.push(
           TOPOLOGY: 'replica_set'
         }),
         { func: 'install dependencies' },
-        { func: 'bootstrap mongo-orchestration' },
+        { func: 'run mongodb' },
         { func: 'run socks5 tests' }
       ]
     },
@@ -234,7 +238,7 @@ TASKS.push(
           TEST_SOCKS5_CSFLE: 'true'
         }),
         { func: 'install dependencies' },
-        { func: 'bootstrap mongo-orchestration' },
+        { func: 'run mongodb' },
         { func: 'run socks5 tests' }
       ]
     },
@@ -248,7 +252,7 @@ TASKS.push(
           TOPOLOGY: 'replica_set'
         }),
         { func: 'install dependencies' },
-        { func: 'bootstrap mongo-orchestration' },
+        { func: 'run mongodb' },
         { func: 'run socks5 tests' }
       ]
     }
@@ -268,7 +272,7 @@ TASKS.push({
       TEST_CSFLE: 'false'
     }),
     { func: 'install dependencies' },
-    { func: 'bootstrap mongo-orchestration' },
+    { func: 'run mongodb' },
     { func: 'run-compression-tests' }
   ]
 });
@@ -286,7 +290,7 @@ TASKS.push({
       TEST_CSFLE: 'false'
     }),
     { func: 'install dependencies' },
-    { func: 'bootstrap mongo-orchestration' },
+    { func: 'run mongodb' },
     { func: 'run-compression-tests' }
   ]
 });
@@ -303,7 +307,7 @@ AWS_LAMBDA_HANDLER_TASKS.push({
       TOPOLOGY: 'server'
     }),
     { func: 'install dependencies' },
-    { func: 'bootstrap mongo-orchestration' },
+    { func: 'run mongodb' },
     { func: 'run lambda handler example tests' }
   ]
 });
@@ -321,7 +325,7 @@ AWS_LAMBDA_HANDLER_TASKS.push({
       TOPOLOGY: 'server'
     }),
     { func: 'install dependencies' },
-    { func: 'bootstrap mongo-orchestration' },
+    { func: 'run mongodb' },
     { func: 'assume secrets manager role' },
     { func: 'run lambda handler example tests with aws auth' }
   ]
@@ -339,7 +343,7 @@ for (const VERSION of TLS_VERSIONS) {
         AUTH: 'auth'
       }),
       { func: 'install dependencies' },
-      { func: 'bootstrap mongo-orchestration' },
+      { func: 'run mongodb' },
       { func: 'run tls tests' }
     ]
   });
@@ -361,7 +365,7 @@ const createAwsTaskDefinition = (fn, VERSION) => ({
       TOPOLOGY: 'server'
     }),
     { func: 'install dependencies' },
-    { func: 'bootstrap mongo-orchestration' },
+    { func: 'run mongodb' },
     { func: 'assume secrets manager role' },
     { func: fn.func }
   ]
@@ -436,7 +440,7 @@ for (const {
       display_name: `${osDisplayName} Node Latest`,
       run_on,
       expansions: {
-        NODE_LTS_VERSION: 'latest',
+        NODE_LTS_VERSION: LATEST_NODE_VERSION,
         CLIENT_ENCRYPTION: String(!!clientEncryption),
         TEST_CSFLE: String(!!clientEncryption)
       },
@@ -462,7 +466,7 @@ const MONGOCRYPTD_CSFLE_TASKS = MONGODB_VERSIONS.filter(
         NODE_LTS_VERSION: LATEST_LTS
       }),
       { func: 'install dependencies' },
-      { func: 'bootstrap mongo-orchestration' },
+      { func: 'run mongodb' },
       { func: 'run tests' }
     ]
   };
@@ -549,7 +553,7 @@ SINGLETON_TASKS.push(
           NODE_LTS_VERSION: LATEST_LTS
         }),
         { func: 'install dependencies' },
-        { func: 'bootstrap mongo-orchestration' },
+        { func: 'run mongodb' },
         { func: 'check resource management feature integration' }
       ]
     },
@@ -599,8 +603,41 @@ BUILD_VARIANTS.push({
   name: 'lint',
   display_name: 'lint',
   run_on: DEFAULT_OS,
-  tasks: ['.unit-tests', '.lint-checks', '.typescript-compilation']
+  tasks: ['.lint-checks', '.typescript-compilation']
 });
+
+// Unit tests need no server. The `run-unit-tests-node-*` tasks set their own Node.js version, so a
+// variant only picks the operating system and whether `MONGODB_BUNDLED` is set. Unit tests run on
+// every supported Node.js version, and against the bundled driver on the latest LTS only.
+const latestLtsUnitTests = `run-unit-tests-node-${LATEST_LTS}`;
+BUILD_VARIANTS.push(
+  {
+    name: 'unit-tests-rhel8',
+    display_name: 'Unit Tests RHEL 8',
+    run_on: DEFAULT_OS,
+    tasks: ['.unit-tests']
+  },
+  {
+    name: 'unit-tests-windows',
+    display_name: 'Unit Tests Windows',
+    run_on: WINDOWS_OS,
+    tasks: ['.unit-tests']
+  },
+  {
+    name: 'unit-tests-rhel8-bundled',
+    display_name: 'Unit Tests RHEL 8 Bundled',
+    run_on: DEFAULT_OS,
+    expansions: { MONGODB_BUNDLED: true },
+    tasks: [latestLtsUnitTests]
+  },
+  {
+    name: 'unit-tests-windows-bundled',
+    display_name: 'Unit Tests Windows Bundled',
+    run_on: WINDOWS_OS,
+    expansions: { MONGODB_BUNDLED: true },
+    tasks: [latestLtsUnitTests]
+  }
+);
 
 BUILD_VARIANTS.push({
   name: 'generate-combined-coverage',
@@ -645,7 +682,7 @@ for (const serverVersion of ['5.0', 'rapid', 'latest']) {
         CLIENT_ENCRYPTION: true
       }),
       { func: 'install dependencies' },
-      { func: 'bootstrap mongo-orchestration' },
+      { func: 'run mongodb' },
       { func: 'install mongodb-client-encryption from source' },
       { func: 'assume secrets manager role' },
       { func: 'run custom csfle tests' }
@@ -664,7 +701,7 @@ customDependencyTests.push({
       CLIENT_ENCRYPTION: true
     }),
     { func: 'install dependencies' },
-    { func: 'bootstrap mongo-orchestration' },
+    { func: 'run mongodb' },
     {
       func: 'install package',
       vars: {
@@ -709,7 +746,7 @@ SINGLETON_TASKS.push({
       MONGODB_BINARIES: '${PROJECT_DIRECTORY}/mongodb/bin'
     }),
     { func: 'install dependencies' },
-    { func: 'bootstrap mongo-orchestration' },
+    { func: 'run mongodb' },
     { func: 'assume secrets manager role' },
     { func: 'build and test alpine FLE' }
   ]
@@ -728,12 +765,9 @@ function addPerformanceTasks() {
         AUTH: 'noauth',
         MONGODB_CLIENT_OPTIONS: JSON.stringify(MONGODB_CLIENT_OPTIONS)
       }),
-      ...[
-        'install dependencies',
-        'bootstrap mongo-orchestration',
-        'run spec driver benchmarks',
-        'perf send'
-      ].map(func => ({ func }))
+      ...['install dependencies', 'run mongodb', 'run spec driver benchmarks', 'perf send'].map(
+        func => ({ func })
+      )
     ]
   });
 
@@ -918,7 +952,7 @@ BUILD_VARIANTS.push({
 
 // TODO(NODE-4897): Debug socks5 tests on node latest
 for (const variant of BUILD_VARIANTS.filter(
-  variant => variant.expansions && ['latest'].includes(variant.expansions.NODE_LTS_VERSION)
+  variant => variant.expansions && variant.expansions.NODE_LTS_VERSION === LATEST_NODE_VERSION
 )) {
   variant.tasks = variant.tasks.filter(name => !['test-socks5'].includes(name));
 }

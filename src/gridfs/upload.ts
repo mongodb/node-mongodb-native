@@ -2,15 +2,14 @@ import { Writable } from 'stream';
 
 import { ByteUtils, type Document, ObjectId } from '../bson';
 import type { Collection } from '../collection';
-import { CursorTimeoutMode } from '../cursor/abstract_cursor';
 import {
+  isNamespaceNotFoundError,
   MongoAPIError,
-  MONGODB_ERROR_CODES,
   MongoError,
   MongoOperationTimeoutError
 } from '../error';
-import { CSOTTimeoutContext } from '../timeout';
-import { type Callback, resolveTimeoutOptions, squashError } from '../utils';
+import { type CSOTTimeoutContext } from '../timeout';
+import { type Callback, squashError } from '../utils';
 import type { WriteConcernOptions } from '../write_concern';
 import { WriteConcern } from './../write_concern';
 import type { GridFSFile } from './download';
@@ -33,8 +32,8 @@ export interface GridFSBucketWriteStreamOptions extends WriteConcernOptions {
   /** Object to store in the file document's `metadata` field */
   metadata?: Document;
   /**
-   * @experimental
    * Specifies the time an operation will run until it throws a timeout error
+   * @deprecated `timeoutMS` has no effect and will be removed in a future release.
    */
   timeoutMS?: number;
 }
@@ -132,13 +131,6 @@ export class GridFSBucketWriteStream extends Writable {
       errored: false,
       aborted: false
     };
-
-    if (options.timeoutMS != null)
-      this.timeoutContext = new CSOTTimeoutContext({
-        timeoutMS: options.timeoutMS,
-        serverSelectionTimeoutMS: resolveTimeoutOptions(this.bucket.s.db.client, {})
-          .serverSelectionTimeoutMS
-      });
   }
 
   /**
@@ -236,7 +228,8 @@ function createChunkDoc(filesId: ObjectId, n: number, data: Uint8Array): GridFSC
   };
 }
 
-async function checkChunksIndex(stream: GridFSBucketWriteStream): Promise<void> {
+/** @internal */
+export async function checkChunksIndex(stream: GridFSBucketWriteStream): Promise<void> {
   const index = { files_id: 1, n: 1 };
 
   let remainingTimeMS;
@@ -248,12 +241,11 @@ async function checkChunksIndex(stream: GridFSBucketWriteStream): Promise<void> 
   try {
     indexes = await stream.chunks
       .listIndexes({
-        timeoutMode: remainingTimeMS != null ? CursorTimeoutMode.LIFETIME : undefined,
         timeoutMS: remainingTimeMS
       })
       .toArray();
   } catch (error) {
-    if (error instanceof MongoError && error.code === MONGODB_ERROR_CODES.NamespaceNotFound) {
+    if (error instanceof MongoError && isNamespaceNotFoundError(error)) {
       indexes = [];
     } else {
       throw error;
@@ -325,7 +317,8 @@ function checkDone(stream: GridFSBucketWriteStream, callback: Callback): void {
   queueMicrotask(callback);
 }
 
-async function checkIndexes(stream: GridFSBucketWriteStream): Promise<void> {
+/** @internal */
+export async function checkIndexes(stream: GridFSBucketWriteStream): Promise<void> {
   let remainingTimeMS = stream.timeoutContext?.getRemainingTimeMSOrThrow(
     `Upload timed out after ${stream.timeoutContext?.timeoutMS}ms`
   );
@@ -348,13 +341,12 @@ async function checkIndexes(stream: GridFSBucketWriteStream): Promise<void> {
     `Upload timed out after ${stream.timeoutContext?.timeoutMS}ms`
   );
   const listIndexesOptions = {
-    timeoutMode: remainingTimeMS != null ? CursorTimeoutMode.LIFETIME : undefined,
     timeoutMS: remainingTimeMS
   };
   try {
     indexes = await stream.files.listIndexes(listIndexesOptions).toArray();
   } catch (error) {
-    if (error instanceof MongoError && error.code === MONGODB_ERROR_CODES.NamespaceNotFound) {
+    if (error instanceof MongoError && isNamespaceNotFoundError(error)) {
       indexes = [];
     } else {
       throw error;
