@@ -1,4 +1,4 @@
-import { Int32, ObjectId } from 'bson';
+import { BSON, Int32, ObjectId } from 'bson';
 import { expect } from 'chai';
 import * as os from 'os';
 import * as process from 'process';
@@ -7,6 +7,11 @@ import { inspect } from 'util';
 
 import { version as NODE_DRIVER_VERSION } from '../../../../package.json';
 import {
+  AGENT_ENV_UNIDENTIFYING,
+  AGENT_ENV_VARIABLES,
+  DriverStringUtils,
+  FAAS_ENV_VARIABLES,
+  getAgentEnv,
   getFAASEnv,
   LimitedSizeDocument,
   makeClientMetadata,
@@ -14,7 +19,26 @@ import {
   runNodelessTests
 } from '../../../mongodb';
 import { runtime } from '../../../tools/utils';
+
+const handshakeEnvVars: string[] = [
+  ...FAAS_ENV_VARIABLES,
+  ...AGENT_ENV_VARIABLES.map(([key]) => key)
+];
+
 describe('client metadata module', () => {
+  let cachedEnv: NodeJS.ProcessEnv;
+
+  before(() => {
+    cachedEnv = process.env;
+    const cleanedEnv = { ...cachedEnv };
+    for (const key of handshakeEnvVars) delete cleanedEnv[key];
+    process.env = cleanedEnv;
+  });
+
+  after(() => {
+    process.env = cachedEnv;
+  });
+
   afterEach(() => sinon.restore());
 
   describe('new LimitedSizeDocument()', () => {
@@ -34,6 +58,15 @@ describe('client metadata module', () => {
       expect(doc.ifItFitsItSits('_id', new ObjectId())).to.be.true;
       expect(doc.ifItFitsItSits('_id2', '')).to.be.false;
       expect(doc.toObject()).to.have.all.keys('_id');
+    });
+
+    it('does not double-count incoming value sizes into the document', () => {
+      const doc = new LimitedSizeDocument(22);
+      // A replacement op with the same byte length does not exceed the size limit
+      expect(doc.ifItFitsItSits('_id', new ObjectId())).to.be.true;
+      expect(doc.ifItFitsItSits('_id', new ObjectId())).to.be.true;
+      // But a new op does
+      expect(doc.ifItFitsItSits('_id2', new ObjectId())).to.be.false;
     });
   });
 
@@ -64,8 +97,8 @@ describe('client metadata module', () => {
           after(() => {
             delete process.env[envVariable];
           });
-          it('returns null', () => {
-            expect(getFAASEnv()).to.be.null;
+          it('returns an empty map', () => {
+            expect(getFAASEnv()).to.have.property('size', 0);
           });
         });
       });
@@ -90,14 +123,14 @@ describe('client metadata module', () => {
       after(() => {
         delete process.env.AWS_EXECUTION_ENV;
       });
-      it('returns null', () => {
-        expect(getFAASEnv()).to.be.null;
+      it('returns an empty map', () => {
+        expect(getFAASEnv()).to.have.property('size', 0);
       });
     });
 
     context('when there is no FAAS provider data in the env', () => {
-      it('returns null', () => {
-        expect(getFAASEnv()).to.be.null;
+      it('returns an empty map', () => {
+        expect(getFAASEnv()).to.have.property('size', 0);
       });
     });
 
@@ -113,8 +146,8 @@ describe('client metadata module', () => {
           delete process.env.AWS_EXECUTION_ENV;
           delete process.env.FUNCTIONS_WORKER_RUNTIME;
         });
-        it('returns null', () => {
-          expect(getFAASEnv()).to.be.null;
+        it('returns an empty map', () => {
+          expect(getFAASEnv()).to.have.property('size', 0);
         });
       });
 
@@ -164,13 +197,10 @@ describe('client metadata module', () => {
     });
 
     context('when driverInfo.platform is provided', () => {
-      it('throws an error if driverInfo.platform is too large', async () => {
-        const error = await makeClientMetadata([{ platform: 'a'.repeat(512) }], { runtime }).catch(
-          e => e
-        );
-        expect(error)
-          .to.be.instanceOf(MongoInvalidArgumentError)
-          .to.match(/platform/);
+      it('truncates the platform field if driverInfo.platform is too large', async () => {
+        const metadata = await makeClientMetadata([{ platform: 'a'.repeat(512) }], { runtime });
+        expect(metadata.platform).to.have.length.lessThan(512);
+        expect(BSON.serialize(metadata).byteLength).to.equal(512);
       });
 
       it('appends driverInfo.platform to the platform field', async () => {
@@ -270,48 +300,16 @@ describe('client metadata module', () => {
     });
 
     context('when app name is provided', () => {
-      context('when the app name is over 128 bytes', () => {
-        it('truncates the application name to <=128 bytes', async () => {
-          const longString = 'a'.repeat(300);
-          const metadata = await makeClientMetadata([], {
-            runtime,
-            appName: longString
-          });
-          expect(metadata.application?.name).to.be.a('string');
-          // the above assertion fails if `metadata.application?.name` is undefined, so
-          // we can safely assert that it exists
-          // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-          expect(Buffer.byteLength(metadata.application!.name, 'utf8')).to.equal(128);
-        });
+      it('truncates the application name with truncateStringBytes', async () => {
+        const spy = sinon.spy(DriverStringUtils, 'truncateStringBytes');
+        await makeClientMetadata([], { runtime, appName: 'myApplication' });
+        expect(spy.calledWith('myApplication', 128)).to.be.true;
       });
 
-      context(
-        'TODO(NODE-5150): fix appName truncation when multi-byte unicode charaters straddle byte 128',
-        () => {
-          it('truncates the application name to 129 bytes', async () => {
-            const longString = '€'.repeat(300);
-            const metadata = await makeClientMetadata([], {
-              runtime,
-              appName: longString
-            });
-
-            expect(metadata.application?.name).to.be.a('string');
-            // the above assertion fails if `metadata.application?.name` is undefined, so
-            // we can safely assert that it exists
-            // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-            expect(Buffer.byteLength(metadata.application!.name, 'utf8')).to.equal(129);
-          });
-        }
-      );
-
-      context('when the app name is under 128 bytes', () => {
-        it('sets the application name to the value', async () => {
-          const metadata = await makeClientMetadata([], {
-            runtime,
-            appName: 'myApplication'
-          });
-          expect(metadata.application?.name).to.equal('myApplication');
-        });
+      it('does not split a multi-byte character straddling byte 128', async () => {
+        const metadata = await makeClientMetadata([], { runtime, appName: '€'.repeat(300) });
+        expect(metadata.application?.name).to.equal('€'.repeat(42));
+        expect(Buffer.byteLength(metadata.application?.name ?? '', 'utf8')).to.equal(126);
       });
     });
 
@@ -558,25 +556,40 @@ describe('client metadata module', () => {
   });
 
   describe('metadata truncation', function () {
-    context('when faas region is too large', () => {
-      beforeEach('1. Omit fields from `env` except `env.name`.', () => {
+    context('when the env document is too large', () => {
+      beforeEach('1. Omit fields from `env` except `env.name` & `env.agent`.', () => {
         sinon.stub(process, 'env').get(() => ({
           AWS_EXECUTION_ENV: 'AWS_Lambda_iLoveJavaScript',
-          AWS_REGION: 'a'.repeat(512)
+          AWS_REGION: 'a'.repeat(512),
+          CLAUDECODE: '1'
         }));
       });
 
-      it('only includes env.name', async () => {
+      it('faas fields, keeping env.name and env.agent', async () => {
         const metadata = await makeClientMetadata([], { runtime });
-        expect(metadata).to.not.have.nested.property('env.region');
-        expect(metadata).to.have.nested.property('env.name', 'aws.lambda');
-        expect(metadata.env).to.have.all.keys('name');
+        expect(metadata.env).to.deep.equal({ name: 'aws.lambda', agent: 'claude_code' });
+      });
+    });
+
+    context('when env.name fits but env.agent does not', () => {
+      beforeEach('2. Omit `env.agent`.', () => {
+        sinon.stub(process, 'env').get(() => ({
+          AWS_EXECUTION_ENV: 'AWS_Lambda_iLoveJavaScript',
+          AI_AGENT: 'a'.repeat(64)
+        }));
+      });
+
+      it('omits env.agent before env.name', async () => {
+        // The padded driver.name leaves roughly 70 bytes: room for env.name (31 bytes as a BSON
+        // element) but not for env.name plus a 64-byte env.agent (107 bytes).
+        const metadata = await makeClientMetadata([{ name: 'a'.repeat(260) }], { runtime });
+        expect(metadata.env).to.deep.equal({ name: 'aws.lambda' });
       });
     });
 
     context('when os information is too large', () => {
       context('release too large', () => {
-        beforeEach('2. Omit fields from `os` except `os.type`.', () => {
+        beforeEach('3. Omit fields from `os` except `os.type`.', () => {
           sinon.stub(process, 'env').get(() => ({
             AWS_EXECUTION_ENV: 'AWS_Lambda_iLoveJavaScript',
             AWS_REGION: 'abc'
@@ -584,10 +597,11 @@ describe('client metadata module', () => {
           sinon.stub(os, 'release').returns('a'.repeat(512));
         });
 
-        it('only includes env.name', async () => {
+        it('only includes os.type', async () => {
           const metadata = await makeClientMetadata([], { runtime });
           expect(metadata).to.have.property('env');
-          expect(metadata).to.have.nested.property('env.region', 'abc');
+          expect(metadata).not.to.have.nested.property('env.region', 'abc');
+          expect(metadata).to.have.nested.property('env.name', 'aws.lambda');
           expect(metadata.os).to.have.all.keys('type');
         });
       });
@@ -601,26 +615,247 @@ describe('client metadata module', () => {
           sinon.stub(os, 'type').returns('a'.repeat(512));
         });
 
-        it('omits os information', async () => {
-          const metadata = await makeClientMetadata([], { runtime });
-          expect(metadata).to.not.have.property('os');
+        it('throws an error', async () => {
+          const error = await makeClientMetadata([], { runtime }).catch(e => e);
+          expect(error)
+            .to.be.instanceOf(MongoInvalidArgumentError)
+            .to.match(/Unable to include os\.type, metadata cannot exceed 512 bytes/);
         });
       });
     });
 
-    context('when there is no space for FaaS env', () => {
-      beforeEach('3. Omit the `env` document entirely.', () => {
+    context('when there is no space for any env field', () => {
+      beforeEach('4. Omit the `env` document entirely.', () => {
         sinon.stub(process, 'env').get(() => ({
+          KUBERNETES_SERVICE_HOST: 'non_empty_string',
           AWS_EXECUTION_ENV: 'iLoveJavaScript',
-          AWS_REGION: 'abc'
+          AWS_LAMBDA_RUNTIME_API: 'non_empty_string',
+          AWS_REGION: 'abc',
+          CLAUDECODE: '1'
         }));
         sinon.stub(os, 'type').returns('a'.repeat(50));
       });
 
-      it('omits the faas env', async () => {
+      it('omits the env document', async () => {
         const metadata = await makeClientMetadata([{ name: 'a'.repeat(350) }], { runtime });
         expect(metadata).to.not.have.property('env');
       });
+    });
+
+    describe('truncation order', () => {
+      const fullOs = {
+        type: 'Linux',
+        name: 'linux',
+        architecture: 'arm64',
+        version: '6.17.0-41-generic'
+      };
+
+      const stubEnv = (env: NodeJS.ProcessEnv) => {
+        sinon.stub(process, 'env').get(() => env);
+      };
+
+      const stubOs = (release = fullOs.version) => {
+        sinon.stub(os, 'type').returns(fullOs.type);
+        sinon.stub(os, 'platform').returns(fullOs.name);
+        sinon.stub(os, 'arch').returns(fullOs.architecture);
+        sinon.stub(os, 'release').returns(release);
+      };
+
+      context('when the rest of env overfills the metadata document', () => {
+        it('omits the rest of env and keeps env.name, env.agent', async () => {
+          stubOs();
+          stubEnv({
+            AWS_EXECUTION_ENV: 'AWS_Lambda_java8',
+            AWS_REGION: 'a'.repeat(512),
+            CLAUDECODE: '1'
+          });
+
+          const metadata = await makeClientMetadata([], { runtime });
+
+          expect(metadata.env).to.deep.equal({ name: 'aws.lambda', agent: 'claude_code' });
+          expect(metadata.os).to.deep.equal(fullOs);
+          expect(metadata).to.have.property('platform');
+        });
+      });
+
+      context('when env.agent overfills the metadata document', () => {
+        it('omits env.agent and the rest of env and keeps env.name', async () => {
+          stubOs();
+          stubEnv({ AWS_EXECUTION_ENV: 'AWS_Lambda_java8', AWS_REGION: 'abc', CLAUDECODE: '1' });
+
+          const metadata = await makeClientMetadata([{ platform: 'a'.repeat(273) }], { runtime });
+
+          expect(metadata.env).to.deep.equal({ name: 'aws.lambda' });
+          expect(metadata.os).to.deep.equal(fullOs);
+          expect(metadata).to.have.property('platform');
+        });
+
+        it('omits env entirely when no env properties remain', async () => {
+          stubOs();
+          stubEnv({ CLAUDECODE: '1' });
+
+          const metadata = await makeClientMetadata([{ platform: 'a'.repeat(367) }], { runtime });
+
+          expect(metadata).to.not.have.property('env');
+          expect(metadata).to.have.property('platform');
+        });
+      });
+
+      context('when os fields overfill the metadata document', () => {
+        it('omits os fields but keeps os.type', async () => {
+          stubOs('a'.repeat(512));
+          stubEnv({ AWS_EXECUTION_ENV: 'AWS_Lambda_java8', AWS_REGION: 'abc', CLAUDECODE: '1' });
+
+          const metadata = await makeClientMetadata([], { runtime });
+
+          expect(metadata.os).to.deep.equal({ type: 'Linux' });
+          expect(metadata.env).to.deep.equal({ name: 'aws.lambda' });
+          expect(metadata).to.have.property('platform');
+        });
+      });
+
+      context('when env.name overfills the metadata document', () => {
+        it('omits env entirely', async () => {
+          stubOs();
+          stubEnv({ AWS_EXECUTION_ENV: 'AWS_Lambda_java8', AWS_REGION: 'abc', CLAUDECODE: '1' });
+
+          const metadata = await makeClientMetadata([{ platform: 'a'.repeat(367) }], { runtime });
+
+          expect(metadata).to.not.have.property('env');
+          expect(metadata.os).to.deep.equal({ type: 'Linux' });
+          expect(metadata).to.have.property('platform');
+        });
+      });
+
+      context('when platform overfills the metadata document', () => {
+        it('truncates platform to fit and omits env', async () => {
+          stubOs();
+          stubEnv({ AWS_EXECUTION_ENV: 'AWS_Lambda_java8', AWS_REGION: 'abc', CLAUDECODE: '1' });
+
+          const metadata = await makeClientMetadata([{ platform: 'a'.repeat(512) }], { runtime });
+
+          expect(metadata).to.not.have.property('env');
+          expect(metadata.os).to.deep.equal({ type: 'Linux' });
+          expect(metadata.platform).to.have.length.lessThan(512);
+          expect(metadata.platform).to.include('aaa');
+          expect(BSON.serialize(metadata).byteLength).to.equal(512);
+        });
+      });
+    });
+  });
+
+  describe('getAgentEnv()', function () {
+    const stubEnv = (env: NodeJS.ProcessEnv) => {
+      sinon.stub(process, 'env').get(() => env);
+    };
+    const stubEnvBefore = (env: NodeJS.ProcessEnv) => {
+      beforeEach(function () {
+        stubEnv(env);
+      });
+    };
+
+    context('when a fixed-value is used', function () {
+      stubEnvBefore({ GEMINI_CLI: 'some-other-value' });
+      it('returns the value from the agent table, not the environment', function () {
+        expect(getAgentEnv()).to.equal('gemini_cli');
+      });
+      context('and normalization results in an empty value', function () {
+        stubEnvBefore({ GEMINI_CLI: ` ` });
+        it('it skips literals', function () {
+          expect(getAgentEnv()).to.equal('');
+        });
+      });
+    });
+
+    context('when a generic agent variable is used', function () {
+      context('and the value is already normalized', function () {
+        stubEnvBefore({ AI_AGENT: 'custom-agent' });
+        it('returns the provided value', function () {
+          expect(getAgentEnv()).to.equal('custom-agent');
+        });
+      });
+
+      context('and the value needs to be normalized', function () {
+        it('whitespace is stripped', function () {
+          stubEnv({ AI_AGENT: '  custom-agent  ' });
+          expect(getAgentEnv()).to.equal('custom-agent');
+        });
+        it('ucase is flipped', function () {
+          stubEnv({ AI_AGENT: 'cUsToM-aGeNt' });
+          expect(getAgentEnv()).to.equal('custom-agent');
+        });
+        it('truncation is tripped', function () {
+          const spy = sinon.spy(DriverStringUtils, 'truncateStringBytes');
+          stubEnv({ AI_AGENT: '  CUSTOM-AGENT  ' });
+          getAgentEnv();
+          expect(spy.called).to.be.true;
+        });
+      });
+
+      context('and the normalized value resolves to a non-identfying presence', function () {
+        Array.from(AGENT_ENV_UNIDENTIFYING).forEach(val => {
+          it(`should map '${val}' to 'ai-agent'`, function () {
+            stubEnv({ AI_AGENT: val });
+            expect(getAgentEnv()).to.equal('ai_agent');
+          });
+        });
+      });
+
+      context('and normalization results in an empty value', function () {
+        stubEnvBefore({ AI_AGENT: ' ' });
+        it('skips fixed values', function () {
+          expect(getAgentEnv()).to.equal('');
+        });
+      });
+    });
+
+    context('when an agent variable is set to undefined', function () {
+      context('and the variable is a generic', function () {
+        stubEnvBefore({ AI_AGENT: undefined });
+        it('treats the variable as unpopulated', function () {
+          expect(getAgentEnv()).to.equal('');
+        });
+      });
+
+      context('and the variable is a literal', function () {
+        stubEnvBefore({ CLAUDECODE: undefined });
+        it('treats the variable as unpopulated', function () {
+          expect(getAgentEnv()).to.equal('');
+        });
+      });
+
+      context('and the subject is an earlier variable', function () {
+        stubEnvBefore({ AI_AGENT: undefined, CLAUDECODE: '1' });
+
+        it('skips it and considers the next variable', function () {
+          expect(getAgentEnv()).to.equal('claude_code');
+        });
+      });
+    });
+
+    context('each agent variable maps to its expected value', function () {
+      const agentTable: Array<{ variable: string; value: string; expected: string }> = [
+        { variable: 'CLAUDECODE', value: '1', expected: 'claude_code' },
+        { variable: 'CLAUDE_CODE_ENTRYPOINT', value: 'cli', expected: 'claude_code' },
+        { variable: 'CURSOR_AGENT', value: '1', expected: 'cursor' },
+        { variable: 'CODEX_SANDBOX', value: 'seatbelt', expected: 'codex_cli' },
+        { variable: 'CLINE_ACTIVE', value: 'true', expected: 'cline' },
+        { variable: 'GEMINI_CLI', value: '1', expected: 'gemini_cli' },
+        { variable: 'AUGMENT_AGENT', value: '1', expected: 'auggie_cli' },
+        { variable: 'OPENCODE', value: 'cli', expected: 'opencode_client' },
+        { variable: 'OPENCODE_CLIENT', value: 'cli', expected: 'opencode_client' },
+        { variable: 'TRAE_AI_SHELL_ID', value: 'some-id', expected: 'trae_ai' },
+        { variable: 'GOOSE_TERMINAL', value: '1', expected: 'goose' },
+        { variable: 'GOOSE_AGENT', value: '1', expected: 'goose' },
+        { variable: 'AI_AGENT', value: 'custom-agent', expected: 'custom-agent' }
+      ];
+
+      for (const { variable, value, expected } of agentTable) {
+        it(`maps ${variable}=${value} to '${expected}'`, function () {
+          stubEnv({ [variable]: value });
+          expect(getAgentEnv()).to.equal(expected);
+        });
+      }
     });
   });
 });

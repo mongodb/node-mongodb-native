@@ -1,9 +1,9 @@
 import * as process from 'process';
 
-import { BSON, ByteUtils, type Document, Int32, NumberUtils } from '../../bson';
+import { BSON, type Document, Int32, NumberUtils } from '../../bson';
 import { MongoInvalidArgumentError } from '../../error';
 import type { DriverInfo, MongoOptions } from '../../mongo_client';
-import { fileIsAccessible } from '../../utils';
+import { DriverStringUtils, fileIsAccessible } from '../../utils';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const NODE_DRIVER_VERSION = require('../../../package.json').version;
@@ -44,16 +44,17 @@ export interface ClientMetadata {
   application?: {
     name: string;
   };
-  /** FaaS environment information */
   env?: {
-    name?: 'aws.lambda' | 'gcp.func' | 'azure.func' | 'vercel';
-    timeout_sec?: Int32;
-    memory_mb?: Int32;
-    region?: string;
+    agent?: string;
     container?: {
       runtime?: string;
       orchestrator?: string;
     };
+    /** FaaS environment information */
+    name?: 'aws.lambda' | 'gcp.func' | 'azure.func' | 'vercel';
+    timeout_sec?: Int32;
+    memory_mb?: Int32;
+    region?: string;
   };
 }
 
@@ -74,15 +75,28 @@ export class LimitedSizeDocument {
     // subtracting the document size int32 and the null terminator.
     const newElementSize = BSON.serialize(new Map().set(key, value)).byteLength - 5;
 
-    if (newElementSize + this.documentSize > this.maxSize) {
+    let baseDocumentSize = this.documentSize;
+    // If the incoming key is a replace op, don't double-count the size
+    if (this.document.has(key)) {
+      // new document size = current size - existing value, prepping for replacement
+      baseDocumentSize -= BSON.serialize(new Map().set(key, this.document.get(key))).byteLength - 5;
+    }
+
+    if (newElementSize + baseDocumentSize > this.maxSize) {
       return false;
     }
 
-    this.documentSize += newElementSize;
+    this.documentSize = baseDocumentSize + newElementSize;
 
     this.document.set(key, value);
 
     return true;
+  }
+
+  /** The most bytes a string value can occupy under a new key while still fitting in the document */
+  public remainingStringBytes(key: string): number {
+    const emptyElementSize = BSON.serialize(new Map().set(key, '')).byteLength - 5;
+    return Math.max(0, this.maxSize - this.documentSize - emptyElementSize);
   }
 
   toObject(): Document {
@@ -95,16 +109,23 @@ export class LimitedSizeDocument {
   }
 }
 
+// Maximum size of application.name in bytes
+const APP_NAME_TRUNCATION_LIMIT_BYTES = 128;
+
 type MakeClientMetadataOptions = Pick<MongoOptions, 'appName' | 'runtime'>;
 
 /**
- * From the specs:
- * Implementors SHOULD cumulatively update fields in the following order until the document is under the size limit:
- * 1. Omit fields from `env` except `env.name`.
- * 2. Omit fields from `os` except `os.type`.
- * 3. Omit the `env` document entirely.
- * 4. Truncate `platform`. -- special we do not truncate this field
- */
+ * From the spec:
+ * Implementers SHOULD cumulatively update fields in the following order until the document is under the size limit:
+
+ * 1. Omit fields from `env` except `env.name` and `env.agent`.
+ * 2. Omit `env.agent`. If `env` then has no remaining fields, omit `env` entirely.
+ * 3. Omit fields from `os` except `os.type`.
+ * 4. Omit the `env` document entirely.
+ * 5. Truncate `platform`.
+
+ * `env.agent` is omitted before `env.name` because drivers have reported `env.name` since before `env.agent` existed.
+*/
 export async function makeClientMetadata(
   driverInfoList: DriverInfo[],
   { appName = '', runtime }: MakeClientMetadataOptions
@@ -112,13 +133,20 @@ export async function makeClientMetadata(
   const { os } = await runtime;
   const metadataDocument = new LimitedSizeDocument(512);
 
+  // Existing maps are set, maps are constructed from non-maps, empty is omitted
+  const fit = (key: string, value: Record<string, any> | string): boolean => {
+    if (!(value instanceof Map)) return metadataDocument.ifItFitsItSits(key, value);
+    return value.size === 0 || metadataDocument.ifItFitsItSits(key, new Map(value));
+  };
+
+  const osInfo = new Map<string, unknown>().set('type', os.type());
+  const envInfo = new Map<string, unknown>();
+
   // Add app name first, it must be sent
   if (appName.length > 0) {
-    const name =
-      ByteUtils.utf8ByteLength(appName) <= 128
-        ? appName
-        : ByteUtils.toUTF8(ByteUtils.fromUTF8(appName), 0, 128, false);
-    metadataDocument.ifItFitsItSits('application', { name });
+    const name = DriverStringUtils.truncateStringBytes(appName, APP_NAME_TRUNCATION_LIMIT_BYTES);
+    // 1. set application.name
+    fit('application', { name });
   }
 
   const driverInfo = {
@@ -136,9 +164,18 @@ export async function makeClientMetadata(
     }
   }
 
-  if (!metadataDocument.ifItFitsItSits('driver', driverInfo)) {
+  // 2. Set driver
+  if (!fit('driver', driverInfo)) {
     throw new MongoInvalidArgumentError(
       'Unable to include driverInfo name and version, metadata cannot exceed 512 bytes'
+    );
+  }
+
+  // 3. Set os.type
+  // os.type is never omitted, so it is added before platform (the spec truncates platform last)
+  if (!fit('os', osInfo)) {
+    throw new MongoInvalidArgumentError(
+      'Unable to include os.type, metadata cannot exceed 512 bytes'
     );
   }
 
@@ -150,97 +187,149 @@ export async function makeClientMetadata(
     }
   }
 
-  if (!metadataDocument.ifItFitsItSits('platform', runtimeInfo)) {
-    throw new MongoInvalidArgumentError(
-      'Unable to include driverInfo platform, metadata cannot exceed 512 bytes'
-    );
-  }
-
-  // Note: order matters, os.type is last so it will be removed last if we're at maxSize
-  const osInfo = new Map()
-    .set('name', os.platform())
-    .set('architecture', os.arch())
-    .set('version', os.release())
-    .set('type', os.type());
-
-  if (!metadataDocument.ifItFitsItSits('os', osInfo)) {
-    for (const key of osInfo.keys()) {
-      osInfo.delete(key);
-      if (osInfo.size === 0) break;
-      if (metadataDocument.ifItFitsItSits('os', osInfo)) break;
-    }
+  // 4. Set platform
+  if (!fit('platform', runtimeInfo)) {
+    const limit = metadataDocument.remainingStringBytes('platform');
+    // Truncated to the space remaining if it does not fit (the spec truncates platform last)
+    fit('platform', DriverStringUtils.truncateStringBytes(runtimeInfo, limit));
   }
 
   const faasEnv = getFAASEnv();
-  if (faasEnv != null) {
-    if (!metadataDocument.ifItFitsItSits('env', faasEnv)) {
-      for (const key of faasEnv.keys()) {
-        faasEnv.delete(key);
-        if (faasEnv.size === 0) break;
-        if (metadataDocument.ifItFitsItSits('env', faasEnv)) break;
+  if (faasEnv.has('name')) envInfo.set('name', faasEnv.get('name'));
+
+  // 6. Set env.name
+  if (fit('env', envInfo)) {
+    osInfo.set('name', os.platform()).set('architecture', os.arch()).set('version', os.release());
+
+    // 7. Set os
+    if (fit('os', osInfo)) {
+      const agentEnv = getAgentEnv();
+      if (agentEnv.length > 0) envInfo.set('agent', agentEnv);
+
+      // 8. Set agent
+      if (fit('env', envInfo)) {
+        for (const [k, v] of faasEnv) {
+          if (k !== 'name') envInfo.set(k, v);
+        }
+        const containerMetadata = await getContainerMetadata();
+        if (containerMetadata.size > 0) envInfo.set('container', containerMetadata);
+
+        // 9. Set rest of env
+        fit('env', envInfo);
       }
     }
   }
-  return await addContainerMetadata(metadataDocument.toObject() as ClientMetadata);
+
+  return metadataDocument.toObject() as ClientMetadata;
 }
 
-let dockerPromise: Promise<boolean>;
-type ContainerMetadata = NonNullable<NonNullable<ClientMetadata['env']>['container']>;
+let dockerPromise: Promise<boolean> | undefined;
+
 /** @internal */
-async function getContainerMetadata(): Promise<ContainerMetadata> {
+export function resetDockerPromise(value?: Promise<boolean>) {
+  dockerPromise = value;
+}
+
+/** @internal */
+async function getContainerMetadata(): Promise<Map<string, string>> {
   dockerPromise ??= fileIsAccessible('/.dockerenv');
   const isDocker = await dockerPromise;
 
   const { KUBERNETES_SERVICE_HOST = '' } = process.env;
   const isKubernetes = KUBERNETES_SERVICE_HOST.length > 0 ? true : false;
 
-  const containerMetadata: ContainerMetadata = {};
+  const containerMetadata = new Map<string, string>();
 
-  if (isDocker) containerMetadata.runtime = 'docker';
-  if (isKubernetes) containerMetadata.orchestrator = 'kubernetes';
+  if (isDocker) containerMetadata.set('runtime', 'docker');
+  if (isKubernetes) containerMetadata.set('orchestrator', 'kubernetes');
 
   return containerMetadata;
 }
 
 /**
  * @internal
- * Re-add each metadata value.
- * Attempt to add new env container metadata, but keep old data if it does not fit.
+ * Environment variables that indicate the driver is being used by an AI agent, in the order the
+ * spec requires them to be evaluated. [0] is the environment variable, [1] is the value to set
+ * when that environment variable is encountered. If [1] is null, use the environment variable value.
+ *
+ * From the spec:
+ * client.env.agent is a single string. Its value is determined by the environment variables below.
+ * Drivers MUST evaluate the list in order. The first populated variable determines the value, and
+ * subsequent entries MUST NOT be considered.
  */
-async function addContainerMetadata(originalMetadata: ClientMetadata): Promise<ClientMetadata> {
-  const containerMetadata = await getContainerMetadata();
-  if (Object.keys(containerMetadata).length === 0) return originalMetadata;
+export const AGENT_ENV_VARIABLES: ReadonlyArray<readonly [string, string | null]> = [
+  ['CLAUDECODE', 'claude_code'],
+  ['CLAUDE_CODE_ENTRYPOINT', 'claude_code'],
+  ['CURSOR_AGENT', 'cursor'],
+  ['CODEX_SANDBOX', 'codex_cli'],
+  ['CLINE_ACTIVE', 'cline'],
+  ['GEMINI_CLI', 'gemini_cli'],
+  ['AUGMENT_AGENT', 'auggie_cli'],
+  ['OPENCODE', 'opencode_client'],
+  ['OPENCODE_CLIENT', 'opencode_client'],
+  ['TRAE_AI_SHELL_ID', 'trae_ai'],
+  ['GOOSE_TERMINAL', 'goose'],
+  ['GOOSE_AGENT', 'goose'],
+  ['AI_AGENT', null]
+];
 
-  const extendedMetadata = new LimitedSizeDocument(512);
+// Maximum size of env.agent in bytes, applied after trim and lowercase
+const AGENT_ENV_LIMIT_BYTES = 64;
 
-  const extendedEnvMetadata: NonNullable<ClientMetadata['env']> = {
-    ...originalMetadata?.env,
-    container: containerMetadata
-  };
+/**
+ * @internal
+ * Values used in AI_AGENT to indicate an agent is being used but are non-identifying
+ */
+export const AGENT_ENV_UNIDENTIFYING = new Set(['1', 'true']);
 
-  for (const [key, val] of Object.entries(originalMetadata)) {
-    if (key !== 'env') {
-      extendedMetadata.ifItFitsItSits(key, val);
-    } else {
-      if (!extendedMetadata.ifItFitsItSits('env', extendedEnvMetadata)) {
-        // add in old data if newer / extended metadata does not fit
-        extendedMetadata.ifItFitsItSits('env', val);
+/**
+ * @internal
+ * Resolves `env.agent` from the environment, or an empty string when no agent variable is
+ * populated. Returns the value of the first populated variable in `AGENT_ENV_VARIABLES`.
+ */
+export function getAgentEnv(): string {
+  for (const [key, literal] of AGENT_ENV_VARIABLES) {
+    // A variable is only populated if it is present with a non-empty normalized value, so an empty or
+    // whitespace-only value never selects an entry, even one with a fixed table value.
+    let envValue = (process.env[key] ?? '').trim().toLowerCase();
+
+    if (envValue.length > 0) {
+      envValue = DriverStringUtils.truncateStringBytes(envValue, AGENT_ENV_LIMIT_BYTES);
+      if (!literal) {
+        return AGENT_ENV_UNIDENTIFYING.has(envValue) ? 'ai_agent' : envValue;
       }
+      return literal;
     }
   }
 
-  if (!('env' in originalMetadata)) {
-    extendedMetadata.ifItFitsItSits('env', extendedEnvMetadata);
-  }
-
-  return extendedMetadata.toObject() as ClientMetadata;
+  return '';
 }
+
+/**
+ * @internal
+ * Environment variables relevant to FaaS runtimes, governed by the spec:
+ * https://github.com/mongodb/specifications/blob/9cfe388c7d2ce1e02b24b53606e97ce7b73ebb7d/source/mongodb-handshake/handshake.md#faas
+ */
+export const FAAS_ENV_VARIABLES = [
+  'AWS_EXECUTION_ENV',
+  'AWS_LAMBDA_RUNTIME_API',
+  'FUNCTIONS_WORKER_RUNTIME',
+  'K_SERVICE',
+  'FUNCTION_NAME',
+  'VERCEL',
+  'AWS_LAMBDA_FUNCTION_MEMORY_SIZE',
+  'AWS_REGION',
+  'FUNCTION_MEMORY_MB',
+  'FUNCTION_REGION',
+  'FUNCTION_TIMEOUT_SEC',
+  'VERCEL_REGION'
+] as const;
 
 /**
  * Collects FaaS metadata.
  * - `name` MUST be the last key in the Map returned.
  */
-export function getFAASEnv(): Map<string, string | Int32> | null {
+export function getFAASEnv(): Map<string, string | Int32> {
   const {
     AWS_EXECUTION_ENV = '',
     AWS_LAMBDA_RUNTIME_API = '',
@@ -313,7 +402,7 @@ export function getFAASEnv(): Map<string, string | Int32> | null {
     return faasEnv;
   }
 
-  return null;
+  return faasEnv;
 }
 
 /**
