@@ -993,7 +993,10 @@ for (const variant of BUILD_VARIANTS.filter(
   variant.tasks = variant.tasks.filter(name => !['test-socks5'].includes(name));
 }
 
-const fileData = yaml.load(fs.readFileSync(`${__dirname}/config.in.yml`, 'utf8'));
+// js-yaml 5 does not expand YAML merge keys (`<<`) by default, config.in.yml relies on them
+const fileData = yaml.load(fs.readFileSync(`${__dirname}/config.in.yml`, 'utf8'), {
+  schema: yaml.CORE_SCHEMA.withTags(yaml.mergeTag)
+});
 fileData.tasks = [
   ...(fileData.tasks ?? []),
   ...BASE_TASKS,

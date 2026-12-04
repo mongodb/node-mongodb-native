@@ -4,8 +4,8 @@
  * Module dependencies.
  */
 var Mocha = require('mocha'),
-  Suite = require('mocha/lib/suite'),
-  Test = require('mocha/lib/test');
+  Suite = Mocha.Suite,
+  Test = Mocha.Test;
 
 /**
  * This UI is identical to the BDD interface, but with the addition of
@@ -18,7 +18,8 @@ module.exports = Mocha.interfaces.metadata_ui = function (suite) {
   var suites = [suite];
 
   suite.on('pre-require', function (context, file, mocha) {
-    var common = require('mocha/lib/interfaces/common')(suites, context, mocha);
+    var { createCommon } = require('mocha/lib/interfaces/common');
+    var common = createCommon(suites, context, mocha);
 
     context.before = common.before;
     context.after = common.after;

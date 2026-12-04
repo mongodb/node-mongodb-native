@@ -23,9 +23,25 @@ updates:
         versions: [">=11.0.0"]
       # we ignore TS as a part of quarterly dependency updates.
       - dependency-name: "typescript"
+      # NODE-8041: prettier is pinned to an exact version. Newer releases (3.9.10 was checked)
+      # reformat existing code, so it is updated in a separate PR.
+      - dependency-name: "prettier"
       # NODE-3773: sinon 19+ breaks the srv polling unit tests
       - dependency-name: "sinon"
         versions: [">=19.0.0"]
+      # @types/sinon follows the sinon major version (NODE-3773).
+      - dependency-name: "@types/sinon"
+        versions: [">=18.0.0"]
+      # ESLint 10 only reads eslint.config.* files, and this repo uses .eslintrc.json (NODE-7822, NODE-7817).
+      - dependency-name: "eslint"
+        versions: [">=10.0.0"]
+      # chalk 6+ requires Node 22 (NODE-7706).
+      - dependency-name: "chalk"
+        versions: [">=6.0.0"]
+      # NODE-7622: @types/node 24+ breaks the cursor.stream() type test.
+      # 25+ also breaks the Uint8Array typings in aws4.ts and state_machine.ts.
+      - dependency-name: "@types/node"
+        versions: [">=23.0.0"]
 
       # ignore all peer dependencies
       - dependency-name: "@aws-sdk/credential-providers"

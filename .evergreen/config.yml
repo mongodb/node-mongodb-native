@@ -370,7 +370,7 @@ functions:
         binary: bash
         add_expansions_to_env: true
         args:
-          - '-c'
+          - -c
           - ${DRIVERS_TOOLS}/.evergreen/secrets_handling/setup-secrets.sh drivers/atlas_connect
     - command: subprocess.exec
       type: test
