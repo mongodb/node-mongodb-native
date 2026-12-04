@@ -490,7 +490,7 @@ for (const nodeVersion of [LOWEST_LTS, LATEST_LTS]) {
 
 BUILD_VARIANTS.push({
   name: MACOS_OS,
-  display_name: `MacOS 14 ARM Node${LATEST_LTS}`,
+  display_name: `MacOS 15 ARM Node${LATEST_LTS}`,
   run_on: MACOS_OS,
   expansions: {
     NODE_LTS_VERSION: LATEST_LTS,
@@ -827,7 +827,7 @@ BUILD_VARIANTS.push({
   batchtime: 20160,
   tasks: [
     'testtestoidc_task_group',
-    // TODO(NODE-7080): Fix setup of Azure tests in CI
+    // TODO(NODE-8042): Fix setup of Azure tests in CI
     // 'testazureoidc_task_group',
     'testgcpoidc_task_group',
     'testk8soidc_task_group_eks',
