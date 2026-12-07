@@ -193,7 +193,7 @@ export class OnDemandDocument {
       case BSONType.timestamp:
         return new Timestamp(NumberUtils.getBigInt64LE(this.bson, offset));
       case BSONType.string:
-        return ByteUtils.toUTF8(this.bson, offset + 4, offset + length - 1, false);
+        return ByteUtils.fromUTF8(this.bson, offset + 4, offset + length - 1, false);
       case BSONType.binData: {
         const totalBinarySize = NumberUtils.getInt32LE(this.bson, offset);
         const subType = this.bson[offset + 4];

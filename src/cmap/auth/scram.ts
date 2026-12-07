@@ -68,10 +68,10 @@ function clientFirstMessageBare(username: string, nonce: Uint8Array) {
   // NOTE: This is done b/c Javascript uses UTF-16, but the server is hashing in UTF-8.
   // Since the username is not sasl-prep-d, we need to do this here.
   return ByteUtils.concat([
-    ByteUtils.fromUTF8('n='),
-    ByteUtils.fromUTF8(username),
-    ByteUtils.fromUTF8(',r='),
-    ByteUtils.fromUTF8(ByteUtils.toBase64(nonce))
+    ByteUtils.toUTF8('n='),
+    ByteUtils.toUTF8(username),
+    ByteUtils.toUTF8(',r='),
+    ByteUtils.toUTF8(ByteUtils.toBase64(nonce))
   ]);
 }
 
@@ -90,7 +90,7 @@ function makeFirstMessage(
     saslStart: 1,
     mechanism,
     payload: new Binary(
-      ByteUtils.concat([ByteUtils.fromUTF8('n,,'), clientFirstMessageBare(username, nonce)])
+      ByteUtils.concat([ByteUtils.toUTF8('n,,'), clientFirstMessageBare(username, nonce)])
     ),
     autoAuthorize: 1,
     options: { skipEmptyExchange: true }
@@ -167,8 +167,8 @@ async function continueScramConversation(
   const serverKey = await HMAC(cryptoMethod, saltedPassword, 'Server Key');
   const storedKey = await H(cryptoMethod, clientKey);
   const firstMessageBytes = clientFirstMessageBare(username, nonce);
-  const firstMessage = ByteUtils.toUTF8(firstMessageBytes, 0, firstMessageBytes.length, false);
-  const payloadString = ByteUtils.toUTF8(payload.buffer, 0, payload.position, false);
+  const firstMessage = ByteUtils.fromUTF8(firstMessageBytes, 0, firstMessageBytes.length, false);
+  const payloadString = ByteUtils.fromUTF8(payload.buffer, 0, payload.position, false);
   const authMessage = [firstMessage, payloadString, withoutProof].join(',');
 
   const clientSignature = await HMAC(cryptoMethod, storedKey, authMessage);
@@ -179,7 +179,7 @@ async function continueScramConversation(
   const saslContinueCmd = {
     saslContinue: 1,
     conversationId: response.conversationId,
-    payload: new Binary(ByteUtils.fromUTF8(clientFinal))
+    payload: new Binary(ByteUtils.toUTF8(clientFinal))
   };
 
   const r = await connection.command(ns(`${db}.$cmd`), saslContinueCmd, undefined);
@@ -204,7 +204,7 @@ async function continueScramConversation(
 }
 
 function parsePayload(payload: Binary) {
-  const payloadStr = ByteUtils.toUTF8(payload.buffer, 0, payload.position, false);
+  const payloadStr = ByteUtils.fromUTF8(payload.buffer, 0, payload.position, false);
   const dict: Document = {};
   const parts = payloadStr.split(',');
   for (let i = 0; i < parts.length; i++) {

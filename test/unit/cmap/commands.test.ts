@@ -7,7 +7,7 @@ import { DocumentSequence, OpMsgRequest, OpReply } from '../../mongodb';
 
 // Helper to decode UTF-8 string from Uint8Array
 function utf8Slice(buffer: Uint8Array, start: number, end: number): string {
-  return BSON.ByteUtils.toUTF8(buffer, start, end, false);
+  return BSON.ByteUtils.fromUTF8(buffer, start, end, false);
 }
 
 describe('commands', function () {
