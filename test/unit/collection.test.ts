@@ -214,7 +214,7 @@ describe('Collection', function () {
     }
 
     context('when command options are supplied', () => {
-      it('enables passthrough and passes index and command options separately', async () => {
+      it('passes index and command options separately', async () => {
         const command = await captureCreateIndexes(collection =>
           collection.createIndex(
             { a: 1 },
@@ -232,23 +232,6 @@ describe('Collection', function () {
         // command options come only from the third argument
         expect(command).to.have.property('commitQuorum', 2);
         expect(command).to.not.have.property('unique');
-      });
-    });
-
-    context('when command options are not supplied', () => {
-      it('disables passthrough and passes an index and command option composite', async () => {
-        const command = await captureCreateIndexes(collection =>
-          collection.createIndex(
-            { a: 1 },
-            // @ts-expect-error: the legacy options type is closed; the unknown option is dropped at runtime
-            { unique: true, notARealIndexOption: true, commitQuorum: 2 }
-          )
-        );
-
-        expect(command).to.have.property('commitQuorum', 2);
-        // the unknown option and the command option are kept out of the index description, and
-        // nothing `resolveOptions` injects (read preference, BSON options, ...) leaks into it
-        expect(command.indexes[0]).to.deep.equal({ unique: true, name: 'a_1', key: { a: 1 } });
       });
     });
   });

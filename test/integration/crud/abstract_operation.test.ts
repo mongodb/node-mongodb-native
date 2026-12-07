@@ -159,7 +159,6 @@ describe('abstract operation', function () {
             db,
             'bar',
             [{ key: { a: 1 } }],
-            false,
             undefined
           ),
         subclassType: CreateIndexesOperation,

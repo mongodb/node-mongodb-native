@@ -3,7 +3,9 @@ import { expect } from 'chai';
 import {
   CreateIndexesOperation,
   type CreateIndexesOptions,
+  type CreateIndexOptions,
   type IndexDirection,
+  type IndexOptions,
   ns
 } from '../../mongodb';
 describe('class CreateIndexesOperation', () => {
@@ -99,29 +101,26 @@ describe('class CreateIndexesOperation', () => {
     }
   ];
 
-  const makeIndexOperation = (input, options: CreateIndexesOptions = {}) =>
+  const makeIndexOperation = (
+    input,
+    indexOptions: IndexOptions = {},
+    commandOptions?: CreateIndexOptions
+  ) =>
     CreateIndexesOperation.fromIndexSpecification(
       { s: { namespace: ns('a.b') } },
       'b',
       input,
-      false,
-      options,
-      undefined
+      indexOptions,
+      commandOptions
     );
 
-  const makeIndexesOperation = (
-    indexes,
-    options: CreateIndexesOptions & { allowUnknownIndexOptions?: boolean } = {}
-  ) => {
-    const { allowUnknownIndexOptions = false, ...commandOptions } = options;
-    return CreateIndexesOperation.fromIndexDescriptionArray(
+  const makeIndexesOperation = (indexes, commandOptions: CreateIndexesOptions = {}) =>
+    CreateIndexesOperation.fromIndexDescriptionArray(
       { s: { namespace: ns('a.b') } },
       'b',
       indexes,
-      allowUnknownIndexOptions,
       commandOptions
     );
-  };
 
   describe('#constructor()', () => {
     for (const { description, input, mapData, name } of testCases) {
@@ -153,10 +152,9 @@ describe('class CreateIndexesOperation', () => {
       expect(realOutput.indexes[0].name).to.equal(desiredName);
     });
 
-    it('should omit options that are not in the permitted list', () => {
+    it('should retain options that the driver does not know about', () => {
       const indexOutput = makeIndexOperation(
         { a: 1 },
-        // @ts-expect-error: Testing bad options get filtered
         { randomOptionThatWillNeverBeAdded: true, storageEngine: { iLoveJavascript: 1 } }
       );
       expect(indexOutput.indexes).to.have.lengthOf(1);
@@ -165,44 +163,26 @@ describe('class CreateIndexesOperation', () => {
       expect(indexOutput.indexes[0])
         .to.have.property('storageEngine')
         .that.deep.equals({ iLoveJavascript: 1 });
-      expect(indexOutput.indexes[0]).to.not.have.property('randomOptionThatWillNeverBeAdded');
+      expect(indexOutput.indexes[0]).to.have.property('randomOptionThatWillNeverBeAdded', true);
     });
   });
 
   describe('CreateIndexesOperation.fromIndexDescriptionArray', () => {
-    describe('allowUnknownIndexOptions (createIndexes passthrough)', () => {
+    describe('passthrough of index options', () => {
       const indexDescription = () => ({
         key: { a: 1 },
         finestIndexedLevel: 15,
         randomOptionThatWillNeverBeAdded: true
       });
 
-      it('drops unknown options when the allowUnknownIndexOptions is false (default behavior when unset)', () => {
+      it('retains options the driver does not know about', () => {
         const output = makeIndexesOperation([indexDescription()]);
-        expect(output.indexes[0]).to.not.have.property('finestIndexedLevel');
-        expect(output.indexes[0]).to.not.have.property('randomOptionThatWillNeverBeAdded');
-      });
-
-      it('drops unknown options when allowUnknownIndexOptions is set to false', () => {
-        const output = makeIndexesOperation([indexDescription()], {
-          allowUnknownIndexOptions: false
-        });
-        expect(output.indexes[0]).to.not.have.property('finestIndexedLevel');
-        expect(output.indexes[0]).to.not.have.property('randomOptionThatWillNeverBeAdded');
-      });
-
-      it('retains unknown options when allowUnknownIndexOptions is set to true', () => {
-        const output = makeIndexesOperation([indexDescription()], {
-          allowUnknownIndexOptions: true
-        });
         expect(output.indexes[0]).to.have.property('finestIndexedLevel', 15);
         expect(output.indexes[0]).to.have.property('randomOptionThatWillNeverBeAdded', true);
       });
 
       it('rebuilds `key` as a Map even when unknown options are passed through', () => {
-        const output = makeIndexesOperation([{ key: { a: 1, b: -1 } }], {
-          allowUnknownIndexOptions: true
-        });
+        const output = makeIndexesOperation([{ key: { a: 1, b: -1 } }]);
 
         // `key` must not survive the option filter: the operation rebuilds it as a Map so that
         // index key ordering is preserved, and re-adds it after the filtered options.
@@ -216,20 +196,17 @@ describe('class CreateIndexesOperation', () => {
       });
 
       it('renames the text index language option names to ones the server expects', () => {
-        const output = makeIndexesOperation(
-          [{ key: { a: 'text' }, defaultLanguage: 'spanish', languageOverride: 'lang' }],
-          { allowUnknownIndexOptions: true }
-        );
+        const output = makeIndexesOperation([
+          { key: { a: 'text' }, defaultLanguage: 'spanish', languageOverride: 'lang' }
+        ]);
         expect(output.indexes[0]).to.have.property('default_language', 'spanish');
         expect(output.indexes[0]).to.have.property('language_override', 'lang');
         expect(output.indexes[0]).to.not.have.property('defaultLanguage');
         expect(output.indexes[0]).to.not.have.property('languageOverride');
       });
 
-      it('still maps `version` to `v` when allowUnknownIndexOptions is set to true', () => {
-        const output = makeIndexesOperation([{ key: { a: 1 }, version: 1 }], {
-          allowUnknownIndexOptions: true
-        });
+      it('still maps `version` to `v`', () => {
+        const output = makeIndexesOperation([{ key: { a: 1 }, version: 1 }]);
         expect(output.indexes[0]).to.have.property('v', 1);
         expect(output.indexes[0]).to.not.have.property('version');
       });
@@ -237,20 +214,17 @@ describe('class CreateIndexesOperation', () => {
   });
 
   describe('CreateIndexesOperation.fromIndexSpecification', () => {
-    it('does not enable passthrough for createIndex even when the flag is set to true', () => {
-      const output = makeIndexOperation(
-        { a: 1 },
-        // @ts-expect-error: Testing bad options get filtered
-        { allowUnknownIndexOptions: true, randomOptionThatWillNeverBeAdded: true }
-      );
-      expect(output.indexes[0]).to.not.have.property('randomOptionThatWillNeverBeAdded');
-      expect(output.indexes[0]).to.not.have.property('allowUnknownIndexOptions');
+    it('keeps command options out of the index description', () => {
+      const output = makeIndexOperation({ a: 1 }, { unique: true }, { comment: 'a comment' });
+      expect(output.indexes[0]).to.have.property('unique', true);
+      expect(output.indexes[0]).to.not.have.property('comment');
+      expect(output.options).to.have.property('comment', 'a comment');
     });
   });
 
   describe('#buildCommand()', () => {
     it('does not write `comment` to the command', () => {
-      const op = makeIndexOperation({ a: 1 }, { comment: 'a comment' });
+      const op = makeIndexOperation({ a: 1 }, {}, { comment: 'a comment' });
       expect(op.options).to.have.property('comment', 'a comment');
 
       // `comment` is accepted by the option types, but createIndexes has never sent it. Asserted

@@ -34,7 +34,9 @@ describe('Indexes', function () {
 
   it('Should correctly execute createIndex', async function () {
     // Create an index
-    const response = await db.createIndex('promiseCollectionCollections1', { a: 1 }, { w: 1 });
+    const response = await db.createIndex('promiseCollectionCollections1', { a: 1 }, undefined, {
+      w: 1
+    });
     expect(response).to.exist;
   });
 
@@ -59,6 +61,7 @@ describe('Indexes', function () {
     const indexName = await db.createIndex(
       collection.collectionName,
       'a',
+      undefined,
       this.configuration.writeConcernMax()
     );
     expect(indexName).to.equal('a_1');
@@ -94,6 +97,7 @@ describe('Indexes', function () {
         ['b', 1],
         ['c', -1]
       ],
+      undefined,
       this.configuration.writeConcernMax()
     );
     test.equal('a_-1_b_1_c_-1', indexName);
@@ -196,7 +200,7 @@ describe('Indexes', function () {
 
     context('when version is specified as an option', function () {
       it('attaches `v` to the command with the value of `version`', async () => {
-        await collection.createIndex({ age: 1 }, { version: 1 });
+        await collection.createIndex({ age: 1 }, { version: 1 }, undefined);
         const { command } = started[0];
         expect(command).to.exist;
         expect(command.indexes[0]).to.have.property('v', 1);
@@ -255,31 +259,15 @@ describe('Indexes', function () {
     );
 
     context('when an unknown index option is provided', function () {
-      context('and allowUnknownIndexOptions is false (the default when unset)', function () {
-        it('silently drops the unknown option and creates the index', async () => {
-          const [name] = await collection.createIndexes([
+      it('passes the option through and surfaces the server error', async () => {
+        const error = await collection
+          .createIndexes(
             // @ts-expect-error: intentionally providing an unknown option
-            { key: { loc: '2dsphere' }, thisOptionDoesNotExist: true }
-          ]);
-          expect(started[0].command.indexes[0]).to.not.have.property('thisOptionDoesNotExist');
-          const indexes = await collection.listIndexes().toArray();
-          expect(indexes.map(i => i.name)).to.include(name);
-        });
-      });
-
-      context('and allowUnknownIndexOptions is true', function () {
-        it('passes the option through and surfaces the server error', async () => {
-          const error = await collection
-            .createIndexes(
-              // @ts-expect-error: intentionally providing an unknown option
-              [{ key: { loc: '2dsphere' }, thisOptionDoesNotExist: true }],
-              {},
-              true
-            )
-            .catch(error => error);
-          expect(error).to.be.instanceOf(MongoServerError);
-          expect(started[0].command.indexes[0]).to.have.property('thisOptionDoesNotExist', true);
-        });
+            [{ key: { loc: '2dsphere' }, thisOptionDoesNotExist: true }]
+          )
+          .catch(error => error);
+        expect(error).to.be.instanceOf(MongoServerError);
+        expect(started[0].command.indexes[0]).to.have.property('thisOptionDoesNotExist', true);
       });
     });
   });
@@ -316,7 +304,12 @@ describe('Indexes', function () {
 
   it('shouldCorrectlyHandleUniqueIndex', async function () {
     await db.createCollection('test_unique_index');
-    await db.createIndex(collection.collectionName, 'hello', this.configuration.writeConcernMax());
+    await db.createIndex(
+      collection.collectionName,
+      'hello',
+      undefined,
+      this.configuration.writeConcernMax()
+    );
     // Insert some docs
     await collection.insertMany(
       [{ hello: 'world' }, { hello: 'mike' }, { hello: 'world' }],
@@ -325,10 +318,12 @@ describe('Indexes', function () {
     // Create a unique index and test that insert fails
     {
       const collection = await db.createCollection('test_unique_index2');
-      await db.createIndex(collection.collectionName, 'hello', {
-        unique: true,
-        writeConcern: { w: 1 }
-      });
+      await db.createIndex(
+        collection.collectionName,
+        'hello',
+        { unique: true },
+        { writeConcern: { w: 1 } }
+      );
       // Insert some docs
       const err = await collection
         .insertMany(
@@ -348,7 +343,7 @@ describe('Indexes', function () {
 
     // Create a unique subfield index and test that insert fails
     const collection2 = await db.createCollection('test_index_on_subfield2');
-    await collection2.createIndex('hello_a', { writeConcern: { w: 1 }, unique: true });
+    await collection2.createIndex('hello_a', { unique: true }, { writeConcern: { w: 1 } });
     const err = await collection2
       .insertMany(
         [{ hello: { a: 4, b: 5 } }, { hello: { a: 7, b: 2 } }, { hello: { a: 4, b: 10 } }],
@@ -480,7 +475,7 @@ describe('Indexes', function () {
     const db = client.db(this.configuration.db);
     await db.createCollection('create_and_use_sparse_index_test');
     const collection = db.collection('create_and_use_sparse_index_test');
-    await collection.createIndex({ title: 1 }, { sparse: true, writeConcern: { w: 1 } });
+    await collection.createIndex({ title: 1 }, { sparse: true }, { writeConcern: { w: 1 } });
     await collection.insertMany(
       [{ name: 'Jim' }, { name: 'Sarah', title: 'Princess' }],
       this.configuration.writeConcernMax()
@@ -498,7 +493,7 @@ describe('Indexes', function () {
   });
 
   it('shouldCorrectlyHandleGeospatialIndexes', async function () {
-    await collection.createIndex({ loc: '2d' }, this.configuration.writeConcernMax());
+    await collection.createIndex({ loc: '2d' }, undefined, this.configuration.writeConcernMax());
     await collection.insertOne({ loc: [-100, 100] }, this.configuration.writeConcernMax());
 
     const err = await collection
@@ -510,7 +505,7 @@ describe('Indexes', function () {
   });
 
   it('shouldCorrectlyHandleGeospatialIndexesAlteredRange', async function () {
-    await collection.createIndex({ loc: '2d' }, { min: 0, max: 1024, writeConcern: { w: 1 } });
+    await collection.createIndex({ loc: '2d' }, { min: 0, max: 1024 }, { writeConcern: { w: 1 } });
     await collection.insertOne({ loc: [100, 100] }, this.configuration.writeConcernMax());
     await collection.insertOne({ loc: [200, 200] }, this.configuration.writeConcernMax());
     const err = await collection
@@ -524,7 +519,7 @@ describe('Indexes', function () {
   it('shouldThrowDuplicateKeyErrorWhenCreatingIndex', async function () {
     await collection.insertMany([{ a: 1 }, { a: 1 }], this.configuration.writeConcernMax());
     const err = await collection
-      .createIndex({ a: 1 }, { unique: true, writeConcern: { w: 1 } })
+      .createIndex({ a: 1 }, { unique: true }, { writeConcern: { w: 1 } })
       .catch(e => e);
     expect(err).to.exist;
   });
@@ -532,7 +527,7 @@ describe('Indexes', function () {
   it('shouldThrowDuplicateKeyErrorWhenDriverInStrictMode', async function () {
     await collection.insertMany([{ a: 1 }, { a: 1 }], this.configuration.writeConcernMax());
     const err = await collection
-      .createIndex({ a: 1 }, { unique: true, writeConcern: { w: 1 } })
+      .createIndex({ a: 1 }, { unique: true }, { writeConcern: { w: 1 } })
       .catch(e => e);
     expect(err)
       .to.be.instanceOf(MongoServerError)
@@ -540,12 +535,16 @@ describe('Indexes', function () {
   });
 
   it('shouldCorrectlyUseMinMaxForSettingRangeInEnsureIndex', async function () {
-    await collection.createIndex({ loc: '2d' }, { min: 200, max: 1400, writeConcern: { w: 1 } });
+    await collection.createIndex(
+      { loc: '2d' },
+      { min: 200, max: 1400 },
+      { writeConcern: { w: 1 } }
+    );
     await collection.insertOne({ loc: [600, 600] }, this.configuration.writeConcernMax());
   });
 
   it('Should correctly create an index with overriden name', async function () {
-    await collection.createIndex('name', { name: 'myfunky_name' });
+    await collection.createIndex('name', { name: 'myfunky_name' }, undefined);
 
     // Fetch full index information
     const indexInformation = await collection.indexInformation({ full: false });
@@ -559,7 +558,7 @@ describe('Indexes', function () {
     );
 
     const err = await collection
-      .createIndex({ a: 1 }, { writeConcern: { w: 1 }, unique: true })
+      .createIndex({ a: 1 }, { unique: true }, { writeConcern: { w: 1 } })
       .catch(e => e);
     expect(err)
       .to.be.instanceOf(MongoServerError)
@@ -569,14 +568,18 @@ describe('Indexes', function () {
   it('should correctly drop index with no callback', async function () {
     await collection.insertMany([{ a: 1 }], this.configuration.writeConcernMax());
 
-    await collection.createIndex({ a: 1 }, { writeConcern: this.configuration.writeConcernMax() });
+    await collection.createIndex({ a: 1 }, undefined, {
+      writeConcern: this.configuration.writeConcernMax()
+    });
     await collection.dropIndex('a_1');
   });
 
   it('should correctly apply hint to find', async function () {
     await collection.insertMany([{ a: 1 }], this.configuration.writeConcernMax());
 
-    await collection.createIndex({ a: 1 }, { writeConcern: this.configuration.writeConcernMax() });
+    await collection.createIndex({ a: 1 }, undefined, {
+      writeConcern: this.configuration.writeConcernMax()
+    });
     await collection.indexInformation({ full: false });
 
     const [doc] = await collection.find({}, { hint: 'a_1' }).toArray();
@@ -588,7 +591,8 @@ describe('Indexes', function () {
 
     await collection.createIndex(
       { text: 'text' },
-      { language_override: 'langua', name: 'language_override_index' }
+      { language_override: 'langua', name: 'language_override_index' },
+      undefined
     );
 
     const indexInformation = await collection.indexInformation({ full: true });
@@ -645,7 +649,7 @@ describe('Indexes', function () {
   });
 
   it('shouldCorrectlyCreateTextIndex', async function () {
-    const r = await collection.createIndex({ '$**': 'text' }, { name: 'TextIndex' });
+    const r = await collection.createIndex({ '$**': 'text' }, { name: 'TextIndex' }, undefined);
     expect(r).to.equal('TextIndex');
   });
 
@@ -666,7 +670,7 @@ describe('Indexes', function () {
 
     await db
       .collection('partialIndexes')
-      .createIndex({ a: 1 }, { partialFilterExpression: { a: 1 } });
+      .createIndex({ a: 1 }, { partialFilterExpression: { a: 1 } }, undefined);
     expect(started[0].command.indexes[0].partialFilterExpression).to.deep.equal({ a: 1 });
   });
 
@@ -676,7 +680,7 @@ describe('Indexes', function () {
     const opts = { partialFilterExpression: { a: { $exists: false } } };
     const err = await db
       .collection('partialIndexes')
-      .createIndex({ a: 1 }, opts)
+      .createIndex({ a: 1 }, opts, undefined)
       .catch(e => e);
     expect(err).to.be.instanceOf(Error).to.have.property('code', 67);
   });
@@ -697,7 +701,8 @@ describe('Indexes', function () {
   it('should correctly create index using . keys', async function () {
     await collection.createIndex(
       { 'key.external_id': 1, 'key.type': 1 },
-      { unique: true, sparse: true, name: 'indexname' }
+      { unique: true, sparse: true, name: 'indexname' },
+      undefined
     );
   });
 
@@ -713,7 +718,8 @@ describe('Indexes', function () {
     const err = await collection
       .createIndex(
         { 'key.external_id': 1, 'key.type': 1 },
-        { unique: true, sparse: true, name: 'indexname' }
+        { unique: true, sparse: true, name: 'indexname' },
+        undefined
       )
       .catch(e => e);
 
@@ -723,6 +729,7 @@ describe('Indexes', function () {
   it('should correctly create Index with sub element', async function () {
     await collection.createIndex(
       { temporary: 1, 'store.addressLines': 1, lifecycleStatus: 1 },
+      undefined,
       this.configuration.writeConcernMax()
     );
   });
@@ -735,26 +742,30 @@ describe('Indexes', function () {
       }
     },
     async function () {
-      await collection.createIndex({ 'a.one': 1, 'a.two': 1 }, { name: 'n1', sparse: false });
+      await collection.createIndex(
+        { 'a.one': 1, 'a.two': 1 },
+        { name: 'n1', sparse: false },
+        undefined
+      );
 
       const err = await collection
-        .createIndex({ 'a.one': 1, 'a.two': 1 }, { name: 'n2', sparse: true })
+        .createIndex({ 'a.one': 1, 'a.two': 1 }, { name: 'n2', sparse: true }, undefined)
         .catch(e => e);
       expect(err).to.be.instanceOf(Error).to.have.property('code', 85);
     }
   );
 
   it('should correctly fail by detecting error code 86 when performing createIndex', async function () {
-    await collection.createIndex({ 'b.one': 1, 'b.two': 1 }, { name: 'test' });
+    await collection.createIndex({ 'b.one': 1, 'b.two': 1 }, { name: 'test' }, undefined);
     const err = await collection
-      .createIndex({ 'b.one': -1, 'b.two': -1 }, { name: 'test' })
+      .createIndex({ 'b.one': -1, 'b.two': -1 }, { name: 'test' }, undefined)
       .catch(err => err);
 
     expect(err).to.be.instanceOf(Error).to.have.property('code', 86);
   });
 
   it('should correctly create Index with sub element running in background', async function () {
-    await collection.createIndex({ 'accessControl.get': 1 }, { background: true });
+    await collection.createIndex({ 'accessControl.get': 1 }, { background: true }, undefined);
   });
 
   context('commitQuorum', function () {
@@ -793,8 +804,7 @@ describe('Indexes', function () {
       'should run command with commitQuorum if specified on db.createIndex',
       commitQuorumTest(
         async (db, collection) =>
-          await db.createIndex(collection.collectionName, 'a', {
-            // @ts-expect-error revaluate this?
+          await db.createIndex(collection.collectionName, 'a', undefined, {
             writeConcern: { w: 'majority' },
             commitQuorum: 0
           })
@@ -803,7 +813,7 @@ describe('Indexes', function () {
     it(
       'should run command with commitQuorum if specified on collection.createIndex',
       commitQuorumTest((db, collection) =>
-        collection.createIndex('a', { writeConcern: { w: 'majority' }, commitQuorum: 0 })
+        collection.createIndex('a', undefined, { writeConcern: { w: 'majority' }, commitQuorum: 0 })
       )
     );
     it(
@@ -825,7 +835,7 @@ describe('Indexes', function () {
     },
     async function () {
       const collection = await db.createCollection('hidden_index_collection');
-      const indexName = await collection.createIndex('a', { hidden: true });
+      const indexName = await collection.createIndex('a', { hidden: true }, undefined);
       expect(indexName).to.equal('a_1');
       const indexes = await collection.listIndexes().toArray();
       expect(indexes).to.have.lengthOf(2);

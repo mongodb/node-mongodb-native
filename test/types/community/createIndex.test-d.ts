@@ -7,7 +7,7 @@ const db = client.db('test');
 const collection = db.collection('test.find');
 
 const options: CreateIndexesOptions = { partialFilterExpression: { rating: { $exists: 1 } } };
-const indexName = collection.createIndex({}, options);
+const indexName = collection.createIndex({}, options, undefined);
 
 expectType<Promise<string>>(indexName);
 expectType<Document | undefined>(options.partialFilterExpression);

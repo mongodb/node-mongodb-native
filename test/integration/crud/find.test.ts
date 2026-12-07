@@ -461,7 +461,7 @@ describe('Find', function () {
       'shouldCorrectlyfindOneAndUpdateDocumentThatFailsInFirstStep'
     );
     // Set up an index to force duplicate index erro
-    await collection.createIndex([['failIndex', 1]], { unique: true });
+    await collection.createIndex([['failIndex', 1]], { unique: true }, undefined);
 
     // Setup a new document
     await collection.insertOne({ a: 2, b: 2, failIndex: 2 }, configuration.writeConcernMax());
@@ -741,7 +741,7 @@ describe('Find', function () {
     );
     const id = r.insertedIds[1];
     // Set an index
-    await collection.createIndex('login', { unique: true });
+    await collection.createIndex('login', { unique: true }, undefined);
 
     // Attemp to modify document
     const err = await collection

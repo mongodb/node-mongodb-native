@@ -384,7 +384,7 @@ describe('Collation', function () {
 
       return db
         .collection('test')
-        .createIndex({ a: 1 }, { collation: { caseLevel: true } })
+        .createIndex({ a: 1 }, { collation: { caseLevel: true } }, undefined)
         .then(() => {
           expect(commandResult).to.containSubset({
             createIndexes: 'test',

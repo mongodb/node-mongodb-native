@@ -13,39 +13,6 @@ import {
 } from './command';
 import { Aspect, defineAspects } from './operation';
 
-const VALID_INDEX_OPTIONS = new Set([
-  'background',
-  'unique',
-  'name',
-  'partialFilterExpression',
-  'sparse',
-  'hidden',
-  'expireAfterSeconds',
-  'storageEngine',
-  'collation',
-  'version',
-
-  // text indexes
-  'weights',
-  'default_language',
-  'language_override',
-  'textIndexVersion',
-
-  // 2d-sphere indexes
-  '2dsphereIndexVersion',
-
-  // 2d indexes
-  'bits',
-  'min',
-  'max',
-
-  // geoHaystack Indexes
-  'bucketSize',
-
-  // wildcard indexes
-  'wildcardProjection'
-]);
-
 /** @public */
 export type IndexDirection =
   | -1
@@ -352,19 +319,13 @@ const INDEX_OPTION_RENAMES = new Map([
  * Receives an index description and returns a modified index description which has mapped the
  * options in {@link INDEX_OPTION_RENAMES} to the field names the `createIndexes` command expects.
  *
- * When `allowUnknownIndexOptions` is `false` (the default), options that are not in the driver's
- * `VALID_INDEX_OPTIONS` allowlist are removed from the description. When `true`, all options are
- * retained and passed through to the server for validation.
+ * All options are retained and passed through to the server for validation.
  */
 function resolveIndexDescription(
-  description: IndexDescription,
-  // TODO(NODE-7868): Remove allowUnknownIndexOptions with a default behavior of true in a future major version release
-  allowUnknownIndexOptions: boolean
+  description: IndexDescription
 ): Omit<ResolvedIndexDescription, 'key'> {
   const providedOptions = Object.entries(description).filter(
-    ([optionName]) =>
-      // Ensure `key` is removed, even when `allowUnknownIndexOptions` is true
-      optionName !== 'key' && (allowUnknownIndexOptions || VALID_INDEX_OPTIONS.has(optionName))
+    ([optionName]) => optionName !== 'key'
   );
 
   return Object.fromEntries(
@@ -410,8 +371,6 @@ export class CreateIndexesOperation extends CommandOperation<string[]> {
     parent: OperationParent,
     collectionName: string,
     indexes: IndexDescription[],
-    // TODO(NODE-7868): Remove allowUnknownIndexOptions with a default behavior of true in a future major version release
-    allowUnknownIndexOptions: boolean,
     commandOptions: CreateIndexesOptions | CreateIndexOptions | undefined
   ) {
     super(parent, commandOptions);
@@ -426,7 +385,7 @@ export class CreateIndexesOperation extends CommandOperation<string[]> {
         userIndex.key instanceof Map ? userIndex.key : new Map(Object.entries(userIndex.key));
       const name = userIndex.name ?? Array.from(key).flat().join('_');
 
-      const validIndexOptions = resolveIndexDescription(userIndex, allowUnknownIndexOptions);
+      const validIndexOptions = resolveIndexDescription(userIndex);
       return {
         ...validIndexOptions,
         name,
@@ -444,50 +403,21 @@ export class CreateIndexesOperation extends CommandOperation<string[]> {
     parent: OperationParent,
     collectionName: string,
     indexes: IndexDescription[],
-    // TODO(NODE-7868): Remove allowUnknownIndexOptions with a default behavior of true in a future major version release
-    allowUnknownIndexOptions: boolean,
     commandOptions: CreateIndexesOptions | undefined
   ): CreateIndexesOperation {
-    return new CreateIndexesOperation(
-      parent,
-      collectionName,
-      indexes,
-      allowUnknownIndexOptions,
-      commandOptions
-    );
+    return new CreateIndexesOperation(parent, collectionName, indexes, commandOptions);
   }
 
   static fromIndexSpecification(
     parent: OperationParent,
     collectionName: string,
     indexSpec: IndexSpecification,
-    allowUnknownIndexOptions: boolean,
     indexOptions: IndexOptions | undefined,
-    commandOptions: CreateIndexOptions | undefined
-  ): CreateIndexesOperation;
-
-  static fromIndexSpecification(
-    parent: OperationParent,
-    collectionName: string,
-    indexSpec: IndexSpecification,
-    allowUnknownIndexOptions: boolean,
-    indexOptions: CreateIndexesOptions | IndexOptions | undefined,
     commandOptions: CreateIndexOptions | undefined
   ): CreateIndexesOperation {
     const key = constructIndexDescriptionMap(indexSpec);
-    // If called with overload using `CreateIndexesOptions`, then indexOptions may contain combined index and command options
-    // These are filtered in CreateIndexesOperation using VALID_INDEX_OPTIONS.
-    // Otherwise, `IndexOptions` only contains index options (which is the ultimate goal anyway)
     const description: IndexDescription = { ...indexOptions, key };
-    return new CreateIndexesOperation(
-      parent,
-      collectionName,
-      [description],
-      allowUnknownIndexOptions,
-      // TODO(NODE-7868): Remove the `?? indexOptions` fallback along with the two parameter path.
-      // Once `indexOptions` is index options only it must not reach the command root.
-      commandOptions ?? indexOptions
-    );
+    return new CreateIndexesOperation(parent, collectionName, [description], commandOptions);
   }
 
   override get commandName() {

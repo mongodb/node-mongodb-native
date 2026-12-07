@@ -20,10 +20,11 @@ import {
 import { executeOperation } from './operations/execute_operation';
 import {
   CreateIndexesOperation,
-  type CreateIndexesOptions,
+  type CreateIndexOptions,
   type IndexDescriptionCompact,
   type IndexDescriptionInfo,
   type IndexInformationOptions,
+  type IndexOptions,
   type IndexSpecification
 } from './operations/indexes';
 import type { CollectionInfo, ListCollectionsOptions } from './operations/list_collections';
@@ -445,12 +446,33 @@ export class Db {
    *
    * @param name - Name of the collection to create the index on.
    * @param indexSpec - Specify the field to index, or an index specification
-   * @param options - Optional settings for the command
    */
+  createIndex(name: string, indexSpec: IndexSpecification): Promise<string>;
+
+  /**
+   * Creates an index on the db and collection.
+   *
+   * Options for the index itself are given in `indexOptions`, and options for the
+   * `createIndexes` command are given separately in `commandOptions`. Unknown fields in
+   * `indexOptions` are passed through to the server for validation rather than being dropped.
+   *
+   * @param name - Name of the collection to create the index on.
+   * @param indexSpec - Specify the field to index, or an index specification
+   * @param indexOptions - Settings for the index, or `undefined` if there are none
+   * @param commandOptions - Settings for the `createIndexes` command, or `undefined` if there are none
+   */
+  createIndex(
+    name: string,
+    indexSpec: IndexSpecification,
+    indexOptions: IndexOptions | undefined,
+    commandOptions: CreateIndexOptions | undefined
+  ): Promise<string>;
+
   async createIndex(
     name: string,
     indexSpec: IndexSpecification,
-    options?: CreateIndexesOptions
+    indexOptions?: IndexOptions,
+    commandOptions?: CreateIndexOptions
   ): Promise<string> {
     const indexes = await executeOperation(
       this.client,
@@ -458,9 +480,8 @@ export class Db {
         this,
         name,
         indexSpec,
-        false,
-        options ?? {},
-        undefined
+        indexOptions,
+        commandOptions ?? {}
       )
     );
     return indexes[0];

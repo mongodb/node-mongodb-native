@@ -1951,9 +1951,9 @@ describe('Client Side Encryption Prose Tests', metadata, function () {
           { keyAltNames: 1 },
           {
             unique: true,
-            partialFilterExpression: { keyAltNames: { $exists: true } },
-            writeConcern: { w: 'majority' }
-          }
+            partialFilterExpression: { keyAltNames: { $exists: true } }
+          },
+          { writeConcern: { w: 'majority' } }
         );
 
       // Create a ClientEncryption object (referred to as client_encryption) with client set as the keyVaultClient.
