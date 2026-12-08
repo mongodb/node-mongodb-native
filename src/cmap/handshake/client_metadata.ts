@@ -373,7 +373,7 @@ export function getFAASEnv(): Map<string, string | Int32> {
       AWS_LAMBDA_FUNCTION_MEMORY_SIZE.length > 0 &&
       Number.isInteger(+AWS_LAMBDA_FUNCTION_MEMORY_SIZE)
     ) {
-      faasEnv.set('memory_mb', new Int32(AWS_LAMBDA_FUNCTION_MEMORY_SIZE));
+      faasEnv.set('memory_mb', new Int32(+AWS_LAMBDA_FUNCTION_MEMORY_SIZE));
     }
 
     faasEnv.set('name', 'aws.lambda');
@@ -391,11 +391,11 @@ export function getFAASEnv(): Map<string, string | Int32> {
     }
 
     if (FUNCTION_MEMORY_MB.length > 0 && Number.isInteger(+FUNCTION_MEMORY_MB)) {
-      faasEnv.set('memory_mb', new Int32(FUNCTION_MEMORY_MB));
+      faasEnv.set('memory_mb', new Int32(+FUNCTION_MEMORY_MB));
     }
 
     if (FUNCTION_TIMEOUT_SEC.length > 0 && Number.isInteger(+FUNCTION_TIMEOUT_SEC)) {
-      faasEnv.set('timeout_sec', new Int32(FUNCTION_TIMEOUT_SEC));
+      faasEnv.set('timeout_sec', new Int32(+FUNCTION_TIMEOUT_SEC));
     }
 
     faasEnv.set('name', 'gcp.func');
