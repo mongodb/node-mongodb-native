@@ -142,7 +142,7 @@ The MongoDB driver can optionally be enhanced by the following feature packages:
 
 Maintained by MongoDB:
 
-- Zstd network compression - [@mongodb-js/zstd](https://github.com/mongodb-js/zstd) (used when installed; required on Node.js versions earlier than 22.15.0, which have no built-in zstd. Node.js 22.15.0 and later use their built-in zstd when it is not installed. The `zstdLibraries` client option changes which implementations are tried and in what order)
+- Zstd network compression - [@mongodb-js/zstd](https://github.com/mongodb-js/zstd) (used when installed; required on Node.js versions earlier than 22.15.0, which have no built-in zstd. Node.js 22.15.0 and later use their built-in zstd when it is not installed. The `zstdLibrary` client option (`'addon'` or `'builtin'`) selects one of them explicitly)
 - MongoDB field level and queryable encryption - [mongodb-client-encryption](https://github.com/mongodb/libmongocrypt#readme)
 - GSSAPI / SSPI / Kerberos authentication - [kerberos](https://github.com/mongodb-js/kerberos)
 

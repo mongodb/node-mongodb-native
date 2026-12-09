@@ -768,7 +768,7 @@ const COMPRESSION_DETAILS_SIZE = 9; // originalOpcode + uncompressedSize, compre
 export interface OpCompressesRequestOptions {
   zlibCompressionLevel: number;
   agreedCompressor: CompressorName;
-  zstdLibraries?: readonly ZstdLibraryName[];
+  zstdLibrary?: ZstdLibraryName;
 }
 
 /**
@@ -785,7 +785,7 @@ export class OpCompressedRequest {
     this.options = {
       zlibCompressionLevel: options.zlibCompressionLevel,
       agreedCompressor: options.agreedCompressor,
-      ...(options.zstdLibraries != null ? { zstdLibraries: options.zstdLibraries } : {})
+      ...(options.zstdLibrary != null ? { zstdLibrary: options.zstdLibrary } : {})
     };
   }
 

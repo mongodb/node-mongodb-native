@@ -132,7 +132,7 @@ export interface ConnectionOptions
   serverApi?: ServerApi;
   monitorCommands: boolean;
   /** @internal */
-  zstdLibraries?: readonly ZstdLibraryName[];
+  zstdLibrary?: ZstdLibraryName;
   /** @internal */
   connectionType?: any;
   credentials?: MongoCredentials;
@@ -214,7 +214,7 @@ export class Connection extends TypedEventEmitter<ConnectionEvents> {
   private dataEvents: AsyncGenerator<Uint8Array, void, void> | null = null;
 
   private readonly socketTimeoutMS: number;
-  private readonly zstdLibraries?: readonly ZstdLibraryName[];
+  private readonly zstdLibrary?: ZstdLibraryName;
   private readonly monitorCommands: boolean;
   private readonly socket: Stream;
   private readonly messageStream: Readable;
@@ -242,7 +242,7 @@ export class Connection extends TypedEventEmitter<ConnectionEvents> {
     this.id = options.id;
     this.address = streamIdentifier(stream, options);
     this.socketTimeoutMS = options.socketTimeoutMS ?? 0;
-    this.zstdLibraries = options.zstdLibraries;
+    this.zstdLibrary = options.zstdLibrary;
     this.monitorCommands = options.monitorCommands;
     this.serverApi = options.serverApi;
     this.mongoLogger = options.mongoLogger;
@@ -473,7 +473,7 @@ export class Connection extends TypedEventEmitter<ConnectionEvents> {
       await this.writeCommand(message, {
         agreedCompressor: this.description.compressor ?? 'none',
         zlibCompressionLevel: this.description.zlibCompressionLevel,
-        zstdLibraries: this.zstdLibraries,
+        zstdLibrary: this.zstdLibrary,
         timeoutContext: options.timeoutContext,
         signal: options.signal
       });
@@ -700,7 +700,7 @@ export class Connection extends TypedEventEmitter<ConnectionEvents> {
     options: {
       agreedCompressor?: CompressorName;
       zlibCompressionLevel?: number;
-      zstdLibraries?: readonly ZstdLibraryName[];
+      zstdLibrary?: ZstdLibraryName;
       timeoutContext?: TimeoutContext;
     } & Abortable
   ): Promise<void> {
@@ -710,7 +710,7 @@ export class Connection extends TypedEventEmitter<ConnectionEvents> {
         : new OpCompressedRequest(command, {
             agreedCompressor: options.agreedCompressor ?? 'none',
             zlibCompressionLevel: options.zlibCompressionLevel ?? 0,
-            zstdLibraries: options.zstdLibraries
+            zstdLibrary: options.zstdLibrary
           });
 
     const buffer = ByteUtils.concat(await finalCommand.toBin());
@@ -774,7 +774,7 @@ export class Connection extends TypedEventEmitter<ConnectionEvents> {
       this.messageStream.resume();
 
       for await (const message of this.dataEvents) {
-        const response = await decompressResponse(message, { zstdLibraries: this.zstdLibraries });
+        const response = await decompressResponse(message, { zstdLibrary: this.zstdLibrary });
         yield response;
 
         if (!response.moreToCome) {

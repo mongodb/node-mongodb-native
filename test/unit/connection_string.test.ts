@@ -308,55 +308,36 @@ describe('Connection String', function () {
     expect(options.zlibCompressionLevel).to.equal(4);
   });
 
-  describe('zstdLibraries option', function () {
-    it('defaults to the add-on first with the built-in as a fallback', function () {
+  describe('zstdLibrary option', function () {
+    it('is not set by default', function () {
       const options = parseOptions('mongodb://localhost');
-      expect(options.zstdLibraries).to.deep.equal(['add-on', 'built-in']);
+      expect(options.zstdLibrary).to.equal(undefined);
     });
 
-    it('preserves the order of an array from the options object', function () {
-      const options = parseOptions('mongodb://localhost', {
-        zstdLibraries: ['built-in', 'add-on']
+    for (const library of ['addon', 'builtin'] as const) {
+      it(`preserves '${library}' from the options object`, function () {
+        const options = parseOptions('mongodb://localhost', { zstdLibrary: library });
+        expect(options.zstdLibrary).to.equal(library);
       });
-      expect(options.zstdLibraries).to.deep.equal(['built-in', 'add-on']);
+    }
+
+    it('throws when the value is not a valid library', function () {
+      expect(() =>
+        parseOptions('mongodb://localhost', { zstdLibrary: 'built-in' as any })
+      ).to.throw(MongoInvalidArgumentError, /zstdLibrary must be one of: addon, builtin/);
     });
 
-    it('accepts a single library', function () {
-      const options = parseOptions('mongodb://localhost', { zstdLibraries: ['built-in'] });
-      expect(options.zstdLibraries).to.deep.equal(['built-in']);
+    it('throws when the value is not a string', function () {
+      expect(() => parseOptions('mongodb://localhost', { zstdLibrary: ['addon'] as any })).to.throw(
+        MongoInvalidArgumentError,
+        /zstdLibrary must be one of/
+      );
     });
 
     it('throws when given in the connection string', function () {
-      expect(() => parseOptions('mongodb://localhost/?zstdLibraries=built-in,add-on')).to.throw(
-        MongoInvalidArgumentError,
-        /must be an array/
-      );
-    });
-
-    it('removes duplicates and keeps the first occurrence', function () {
-      const options = parseOptions('mongodb://localhost', {
-        zstdLibraries: ['built-in', 'add-on', 'built-in']
-      });
-      expect(options.zstdLibraries).to.deep.equal(['built-in', 'add-on']);
-    });
-
-    it('throws when a value is not a valid library', function () {
-      expect(() =>
-        parseOptions('mongodb://localhost', { zstdLibraries: ['native'] as any })
-      ).to.throw(MongoInvalidArgumentError, /not a valid zstd library/);
-    });
-
-    it('throws when the list is empty', function () {
-      expect(() => parseOptions('mongodb://localhost', { zstdLibraries: [] })).to.throw(
-        MongoInvalidArgumentError,
-        /at least one value/
-      );
-    });
-
-    it('throws when the value is not an array', function () {
-      expect(() => parseOptions('mongodb://localhost', { zstdLibraries: 1 as any })).to.throw(
-        MongoInvalidArgumentError,
-        /must be an array/
+      expect(() => parseOptions('mongodb://localhost/?zstdLibrary=builtin')).to.throw(
+        MongoParseError,
+        'URI cannot contain `zstdLibrary`, it can only be passed to the client'
       );
     });
   });

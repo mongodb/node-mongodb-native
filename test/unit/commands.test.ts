@@ -135,15 +135,15 @@ describe('class OpCompressedRequest', () => {
             });
           });
 
-          it('passes the zstd libraries to compress()', async function () {
+          it('passes the zstd library to compress()', async function () {
             const spy = sinon.spy(compression, 'compress');
             await new OpCompressedRequest(msg, {
               agreedCompressor: 'snappy',
               zlibCompressionLevel: 3,
-              zstdLibraries: ['built-in']
+              zstdLibrary: 'builtin'
             }).toBin();
 
-            expect(spy.args[0][0]).to.have.deep.property('zstdLibraries', ['built-in']);
+            expect(spy.args[0][0]).to.have.property('zstdLibrary', 'builtin');
           });
         });
       });

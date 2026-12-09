@@ -95,64 +95,61 @@ function getBuiltInZstdLibrary(): ZStandardLib | null {
 /**
  * @public
  * The implementations the driver can use for zstd network compression:
- * `'add-on'` is the optional `@mongodb-js/zstd` package, `'built-in'` is Node.js' own zstd
+ * `'addon'` is the optional `@mongodb-js/zstd` package, `'builtin'` is Node.js' own zstd
  * (available since Node.js 22.15.0).
  */
-export type ZstdLibraryName = 'add-on' | 'built-in';
+export type ZstdLibraryName = 'addon' | 'builtin';
 
 /** @internal */
-export const ZSTD_LIBRARY_NAMES: readonly ZstdLibraryName[] = Object.freeze(['add-on', 'built-in']);
+export const ZSTD_LIBRARY_NAMES: readonly ZstdLibraryName[] = Object.freeze(['addon', 'builtin']);
 
-/** @internal */
-export const DEFAULT_ZSTD_LIBRARIES: readonly ZstdLibraryName[] = ZSTD_LIBRARY_NAMES;
-
-function makeMissingZstdError(libraries: readonly ZstdLibraryName[], cause: Error | undefined) {
-  const addOn = libraries.includes('add-on');
-  const builtIn = libraries.includes('built-in');
+function makeMissingZstdError(library: ZstdLibraryName | undefined, cause: Error) {
   let message: string;
-  if (addOn && builtIn) {
+  if (library == null) {
     message =
       'Built-in zstd is unavailable (requires Node.js 22.15.0 or later) and optional module `@mongodb-js/zstd` not found. Please upgrade Node.js or install `@mongodb-js/zstd` to enable zstd compression';
-  } else if (addOn) {
+  } else if (library === 'addon') {
     message =
-      "Optional module `@mongodb-js/zstd` not found and the `zstdLibraries` option does not include 'built-in'. Please install `@mongodb-js/zstd` or add 'built-in' to `zstdLibraries` to enable zstd compression";
+      "Optional module `@mongodb-js/zstd` not found and the `zstdLibrary` option is set to 'addon'. Please install `@mongodb-js/zstd` or change the `zstdLibrary` option to enable zstd compression";
   } else {
     message =
-      "Built-in zstd is unavailable (requires Node.js 22.15.0 or later) and the `zstdLibraries` option does not include 'add-on'. Please upgrade Node.js or add 'add-on' to `zstdLibraries` to enable zstd compression";
+      "Built-in zstd is unavailable (requires Node.js 22.15.0 or later) and the `zstdLibrary` option is set to 'builtin'. Please upgrade Node.js or change the `zstdLibrary` option to enable zstd compression";
   }
   return makeErrorModule(
-    new MongoMissingDependencyError(message, {
-      cause: cause ?? new Error('zlib.zstdCompress and zlib.zstdDecompress are not available'),
-      dependencyName: 'zstd'
-    })
+    new MongoMissingDependencyError(message, { cause, dependencyName: 'zstd' })
   );
 }
 
 /**
- * Returns the first zstd implementation in `libraries` that can be loaded.
- * When none of them can be loaded, returns a module error that is thrown on first use.
+ * Returns the zstd implementation selected by `library`: `'addon'` and `'builtin'` use only that
+ * implementation. When `library` is not set, `@mongodb-js/zstd` is used if it can be loaded,
+ * otherwise Node.js' built-in zstd. When no implementation can be loaded, returns a module
+ * error that is thrown on first use.
  */
 export function getZstdLibrary(
-  libraries: readonly ZstdLibraryName[] = DEFAULT_ZSTD_LIBRARIES
+  library?: ZstdLibraryName
 ): ZStandardLib | { kModuleError: MongoMissingDependencyError } {
   let addOnError: Error | undefined;
-  for (const library of libraries) {
-    if (library === 'built-in') {
-      const builtInZstd = getBuiltInZstdLibrary();
-      if (builtInZstd != null) {
-        return builtInZstd;
-      }
-    } else {
-      try {
-        // eslint-disable-next-line @typescript-eslint/no-require-imports
-        return require('@mongodb-js/zstd');
-      } catch (error) {
-        addOnError = error as Error;
-      }
+  if (library !== 'builtin') {
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      return require('@mongodb-js/zstd');
+    } catch (error) {
+      addOnError = error as Error;
     }
   }
 
-  return makeMissingZstdError(libraries, addOnError);
+  if (library !== 'addon') {
+    const builtInZstd = getBuiltInZstdLibrary();
+    if (builtInZstd != null) {
+      return builtInZstd;
+    }
+  }
+
+  return makeMissingZstdError(
+    library,
+    addOnError ?? new Error('zlib.zstdCompress and zlib.zstdDecompress are not available')
+  );
 }
 
 /**

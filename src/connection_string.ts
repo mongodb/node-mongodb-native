@@ -376,6 +376,12 @@ export function parseOptions(
     );
   }
 
+  if (urlOptions.has('zstdLibrary')) {
+    throw new MongoParseError(
+      'URI cannot contain `zstdLibrary`, it can only be passed to the client'
+    );
+  }
+
   if (urlOptions.has('srvHostValidator')) {
     throw new MongoParseError(
       'URI cannot contain `srvHostValidator`, it can only be passed to the client'
@@ -1409,25 +1415,14 @@ export const OPTIONS = {
     default: 0,
     type: 'int'
   },
-  zstdLibraries: {
-    default: ['add-on', 'built-in'],
+  zstdLibrary: {
     transform({ values: [value] }) {
-      if (!Array.isArray(value)) {
-        throw new MongoInvalidArgumentError('zstdLibraries must be an array');
+      if (!ZSTD_LIBRARY_NAMES.includes(value as ZstdLibraryName)) {
+        throw new MongoInvalidArgumentError(
+          `zstdLibrary must be one of: ${ZSTD_LIBRARY_NAMES.join(', ')}`
+        );
       }
-      const libraries = new Set<ZstdLibraryName>();
-      for (const library of value) {
-        if (!ZSTD_LIBRARY_NAMES.includes(library)) {
-          throw new MongoInvalidArgumentError(
-            `zstdLibraries contains a value that is not a valid zstd library. Must be one of: ${ZSTD_LIBRARY_NAMES.join(', ')}.`
-          );
-        }
-        libraries.add(library);
-      }
-      if (libraries.size === 0) {
-        throw new MongoInvalidArgumentError('zstdLibraries must contain at least one value');
-      }
-      return [...libraries];
+      return value;
     }
   },
   mongodbLogPath: {
