@@ -191,7 +191,10 @@ export class OnDemandDocument {
       case BSONType.objectId:
         return new ObjectId(this.bson.subarray(offset, offset + 12));
       case BSONType.timestamp:
-        return new Timestamp(NumberUtils.getBigInt64LE(this.bson, offset));
+        return new Timestamp({
+          i: NumberUtils.getUint32LE(this.bson, offset),
+          t: NumberUtils.getUint32LE(this.bson, offset + 4)
+        });
       case BSONType.string:
         return ByteUtils.toUTF8(this.bson, offset + 4, offset + length - 1, false);
       case BSONType.binData: {

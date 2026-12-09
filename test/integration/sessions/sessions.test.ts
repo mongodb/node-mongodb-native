@@ -5,7 +5,8 @@ import {
   type CommandSucceededEvent,
   LEGACY_HELLO_COMMAND,
   type MongoClient,
-  MongoServerError
+  MongoServerError,
+  Timestamp
 } from '../../mongodb';
 import type { TestConfiguration } from '../../tools/runner/config';
 import { setupDatabase } from '../shared';
@@ -314,7 +315,9 @@ describe('Sessions Spec', function () {
         async test() {
           // note, because of our validation, we can't use advanceClusterTime to set an invalid clusterTime
           // so for testing, we have to set it directly
-          testSession.clusterTime = { clusterTime: { greaterThan: () => true } };
+          testSession.clusterTime = {
+            clusterTime: new Timestamp({ t: 0xffff_ffff, i: 0xffff_ffff })
+          };
 
           try {
             await collection.findOne({}, { session: testSession });
@@ -334,7 +337,9 @@ describe('Sessions Spec', function () {
         async test() {
           // note, because of our validation, we can't use advanceClusterTime to set an invalid clusterTime
           // so for testing, we have to set it directly
-          testSession.clusterTime = { clusterTime: { greaterThan: () => true } };
+          testSession.clusterTime = {
+            clusterTime: new Timestamp({ t: 0xffff_ffff, i: 0xffff_ffff })
+          };
 
           try {
             await collection.findOne({}, { session: testSession });
@@ -357,7 +362,9 @@ describe('Sessions Spec', function () {
         async test() {
           // note, because of our validation, we can't use advanceClusterTime to set an invalid clusterTime
           // so for testing, we have to set it directly
-          testSession.clusterTime = { clusterTime: { greaterThan: () => true } };
+          testSession.clusterTime = {
+            clusterTime: new Timestamp({ t: 0xffff_ffff, i: 0xffff_ffff })
+          };
 
           try {
             await collection.findOne({}, { session: testSession });

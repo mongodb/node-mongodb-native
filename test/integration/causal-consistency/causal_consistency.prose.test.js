@@ -95,8 +95,11 @@ describe('Causal Consistency - prose tests', function () {
               expect(test.commands.succeeded).to.have.length(1);
 
               const lastReply = test.commands.succeeded[0].reply;
-              const maybeLong = val => (typeof val.equals === 'function' ? val.toNumber() : val);
-              expect(maybeLong(session.operationTime)).to.equal(maybeLong(lastReply.operationTime));
+              const toComparable = val =>
+                typeof val.toBigInt === 'function' ? val.toBigInt() : val;
+              expect(toComparable(session.operationTime)).to.equal(
+                toComparable(lastReply.operationTime)
+              );
             });
         }
       });
