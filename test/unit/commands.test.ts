@@ -110,7 +110,7 @@ describe('class OpCompressedRequest', () => {
         });
 
         describe('zlib compression', function () {
-          before(function () {
+          beforeEach(function () {
             if (runNodelessTests) {
               this.currentTest.skipReason =
                 'This test relies on sinon spying on the compress() function, which is not currently possible in nodeless environments';
