@@ -297,8 +297,27 @@ operations.set('createFindCursor', async ({ entities, operation }) => {
 
 operations.set('createIndex', async ({ entities, operation }) => {
   const collection = entities.getEntity('collection', operation.object);
-  const { keys, session, rawData, maxTimeMS, timeoutMS, ...indexOptions } = operation.arguments!;
-  await collection.createIndex(keys, indexOptions, { session, rawData, maxTimeMS, timeoutMS });
+  // The arguments combine index and command options, only the command options are separated here
+  const {
+    keys,
+    session,
+    rawData,
+    maxTimeMS,
+    timeoutMS,
+    comment,
+    commitQuorum,
+    writeConcern,
+    ...indexOptions
+  } = operation.arguments!;
+  await collection.createIndex(keys, indexOptions, {
+    session,
+    rawData,
+    maxTimeMS,
+    timeoutMS,
+    comment,
+    commitQuorum,
+    writeConcern
+  });
 });
 
 operations.set('dropIndex', async ({ entities, operation }) => {
