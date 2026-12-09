@@ -121,6 +121,67 @@ functions:
         script: |
           bash ${DRIVERS_TOOLS}/.evergreen/run-mongodb.sh stop
 
+  # Disaggregated storage (DSC) deployment: a three-member replica set backed by SLS, run in containers.
+  # See drivers-evergreen-tools/.evergreen/disagg/README.md and "Disaggregated storage (DSC)" in test/readme.md.
+  "start dsc":
+    # The SLS images are in a private ECR registry that requires this role.
+    - command: ec2.assume_role
+      params:
+        role_arn: arn:aws:iam::664315256653:role/disagg-storage-tf-project-ro
+    - command: subprocess.exec
+      type: setup
+      params:
+        working_dir: src
+        binary: bash
+        include_expansions_in_env:
+          [AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN, DSC_SLS_TAG]
+        args:
+          - ${DRIVERS_TOOLS}/.evergreen/disagg/setup.sh
+    # setup.sh writes MONGODB_URI for the deployment
+    - command: expansions.update
+      params:
+        file: src/dsc-expansion.yml
+
+  # "run mongodb" does not run in DSC tasks, so fetch crypt_shared (CRYPT_SHARED_LIB_PATH) directly.
+  "fetch dsc crypt_shared":
+    # Downloads of the "latest" crypt_shared require AWS credentials (DRIVERS-3628).
+    - <<: *assume_secrets_manager_role
+    - command: subprocess.exec
+      type: setup
+      params:
+        working_dir: src
+        binary: bash
+        include_expansions_in_env: [AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN]
+        args:
+          - ${DRIVERS_TOOLS}/.evergreen/disagg/download-crypt.sh
+    - command: expansions.update
+      params:
+        file: src/crypt-shared-expansion.yml
+
+  # Runs in `post` for every task, so it only acts in DSC tasks (DSC=on).
+  "stop dsc":
+    - command: shell.exec
+      params:
+        working_dir: src
+        shell: bash
+        script: |
+          if [[ "${DSC|}" == "on" ]]; then
+            bash ${DRIVERS_TOOLS}/.evergreen/disagg/teardown.sh
+          fi
+    - command: s3.put
+      params:
+        aws_key: ${aws_key}
+        aws_secret: ${aws_secret}
+        local_file: src/sls-logs.txt.gz
+        optional: true
+        # Not under mongo-node-driver/${revision}/${version_id}/: "download and merge coverage" downloads
+        # everything under that prefix and treats every file as a coverage report.
+        remote_file: mongo-node-driver/dsc-logs/${version_id}/${task_id}-${execution}-sls-logs.txt.gz
+        bucket: mciuploads
+        permissions: public-read
+        content_type: application/x-gzip
+        display_name: "sls-logs.txt.gz"
+
   "bootstrap mongohoused":
     - <<: *assume_secrets_manager_role
     - command: shell.exec
@@ -926,6 +987,9 @@ tasks:
             - .evergreen/run-oidc-tests-k8s.sh
 
   - name: "oidc-auth-test-azure-latest"
+    # TODO(NODE-8042): its task group (testazureoidc_task_group) is not used by any variant.
+    # Disabled so Evergreen does not warn about an unused task. Remove when the group is re-enabled.
+    disable: true
     commands:
       - func: "install dependencies"
       - command: subprocess.exec
@@ -998,6 +1062,9 @@ tasks:
             - .evergreen/run-oidc-tests-gcp.sh
 
   - name: "test-aws-lambda-deployed"
+    # TODO(NODE-7425): its task group (test_atlas_task_group) is not used by any variant.
+    # Disabled so Evergreen does not warn about an unused task. Remove when the group is re-enabled.
+    disable: true
     commands:
       - command: expansions.update
         type: setup
@@ -1409,6 +1476,7 @@ post:
   - func: "reset aws instance profile"
   - func: "upload test results"
   - func: "stop mongodb"
+  - func: "stop dsc"
   - func: "upload coverage report"
   - func: "cleanup"
 

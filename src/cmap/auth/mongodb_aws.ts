@@ -1,5 +1,5 @@
-import { type Binary, type BSONSerializeOptions, ByteUtils } from '../../bson';
 import * as BSON from '../../bson';
+import { type Binary, type BSONSerializeOptions, ByteUtils } from '../../bson';
 import { MongoMissingCredentialsError, MongoRuntimeError } from '../../error';
 import { ns, randomBytes } from '../../utils';
 import { type AuthContext, AuthProvider } from './auth_provider';

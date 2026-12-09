@@ -490,7 +490,7 @@ for (const nodeVersion of [LOWEST_LTS, LATEST_LTS]) {
 
 BUILD_VARIANTS.push({
   name: MACOS_OS,
-  display_name: `MacOS 14 ARM Node${LATEST_LTS}`,
+  display_name: `MacOS 15 ARM Node${LATEST_LTS}`,
   run_on: MACOS_OS,
   expansions: {
     NODE_LTS_VERSION: LATEST_LTS,
@@ -827,7 +827,7 @@ BUILD_VARIANTS.push({
   batchtime: 20160,
   tasks: [
     'testtestoidc_task_group',
-    // TODO(NODE-7080): Fix setup of Azure tests in CI
+    // TODO(NODE-8042): Fix setup of Azure tests in CI
     // 'testazureoidc_task_group',
     'testgcpoidc_task_group',
     'testk8soidc_task_group_eks',
@@ -866,6 +866,43 @@ BUILD_VARIANTS.push({
   display_name: 'Search Index Tests',
   run_on: DEFAULT_OS,
   tasks: ['test_atlas_task_group_search_indexes']
+});
+
+// Disaggregated storage (DSC): the full integration suite against a three-member replica set backed by SLS.
+// DSC has no auth, TLS, standalone, or sharded deployments. See "Disaggregated storage (DSC)" in test/readme.md.
+SINGLETON_TASKS.push({
+  name: 'test-dsc-replica_set',
+  tags: ['dsc'],
+  commands: [
+    updateExpansions({
+      DSC: 'on',
+      // Pinned so that a new SLS image cannot break these tasks without a change here. Use a
+      // `<sha>-mainline` tag: those are built from SLS main and are not pruned from ECR, unlike other
+      // tags. The SLS team asks consumers to move to a newer image every few months.
+      DSC_SLS_TAG: '59439975cde2bb719058bd37a71a424c0ecca778-mainline',
+      AUTH: 'noauth',
+      SSL: 'nossl',
+      CLIENT_ENCRYPTION: true,
+      TEST_CSFLE: true
+    }),
+    { func: 'install dependencies' },
+    { func: 'start dsc' },
+    { func: 'fetch dsc crypt_shared' },
+    { func: 'run tests' }
+  ]
+});
+
+BUILD_VARIANTS.push({
+  name: 'ubuntu2404-test-dsc',
+  display_name: 'Disaggregated Storage (DSC) Tests',
+  // The SLS containers need an x86_64 Linux host with Docker.
+  run_on: 'ubuntu2404-large',
+  expansions: {
+    NODE_LTS_VERSION: LATEST_LTS
+  },
+  // Not yet stable: at most once a day on mainline.
+  batchtime: 1440,
+  tasks: ['.dsc']
 });
 
 BUILD_VARIANTS.push({
@@ -957,7 +994,10 @@ for (const variant of BUILD_VARIANTS.filter(
   variant.tasks = variant.tasks.filter(name => !['test-socks5'].includes(name));
 }
 
-const fileData = yaml.load(fs.readFileSync(`${__dirname}/config.in.yml`, 'utf8'));
+// js-yaml 5 does not expand YAML merge keys (`<<`) by default, config.in.yml relies on them
+const fileData = yaml.load(fs.readFileSync(`${__dirname}/config.in.yml`, 'utf8'), {
+  schema: yaml.CORE_SCHEMA.withTags(yaml.mergeTag)
+});
 fileData.tasks = [
   ...(fileData.tasks ?? []),
   ...BASE_TASKS,

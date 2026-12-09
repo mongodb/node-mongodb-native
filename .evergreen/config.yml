@@ -79,6 +79,63 @@ functions:
       params:
         script: |
           bash ${DRIVERS_TOOLS}/.evergreen/run-mongodb.sh stop
+  start dsc:
+    - command: ec2.assume_role
+      params:
+        role_arn: arn:aws:iam::664315256653:role/disagg-storage-tf-project-ro
+    - command: subprocess.exec
+      type: setup
+      params:
+        working_dir: src
+        binary: bash
+        include_expansions_in_env:
+          - AWS_ACCESS_KEY_ID
+          - AWS_SECRET_ACCESS_KEY
+          - AWS_SESSION_TOKEN
+          - DSC_SLS_TAG
+        args:
+          - ${DRIVERS_TOOLS}/.evergreen/disagg/setup.sh
+    - command: expansions.update
+      params:
+        file: src/dsc-expansion.yml
+  fetch dsc crypt_shared:
+    - command: ec2.assume_role
+      params:
+        role_arn: ${DRIVERS_SECRETS_ARN}
+    - command: subprocess.exec
+      type: setup
+      params:
+        working_dir: src
+        binary: bash
+        include_expansions_in_env:
+          - AWS_ACCESS_KEY_ID
+          - AWS_SECRET_ACCESS_KEY
+          - AWS_SESSION_TOKEN
+        args:
+          - ${DRIVERS_TOOLS}/.evergreen/disagg/download-crypt.sh
+    - command: expansions.update
+      params:
+        file: src/crypt-shared-expansion.yml
+  stop dsc:
+    - command: shell.exec
+      params:
+        working_dir: src
+        shell: bash
+        script: |
+          if [[ "${DSC|}" == "on" ]]; then
+            bash ${DRIVERS_TOOLS}/.evergreen/disagg/teardown.sh
+          fi
+    - command: s3.put
+      params:
+        aws_key: ${aws_key}
+        aws_secret: ${aws_secret}
+        local_file: src/sls-logs.txt.gz
+        optional: true
+        remote_file: mongo-node-driver/dsc-logs/${version_id}/${task_id}-${execution}-sls-logs.txt.gz
+        bucket: mciuploads
+        permissions: public-read
+        content_type: application/x-gzip
+        display_name: sls-logs.txt.gz
   bootstrap mongohoused:
     - command: ec2.assume_role
       params:
@@ -313,7 +370,7 @@ functions:
         binary: bash
         add_expansions_to_env: true
         args:
-          - '-c'
+          - -c
           - ${DRIVERS_TOOLS}/.evergreen/secrets_handling/setup-secrets.sh drivers/atlas_connect
     - command: subprocess.exec
       type: test
@@ -865,6 +922,7 @@ tasks:
         variant: lint
         patch_optional: true
   - name: oidc-auth-test-azure-latest
+    disable: true
     commands:
       - func: install dependencies
       - command: subprocess.exec
@@ -946,6 +1004,7 @@ tasks:
         variant: lint
         patch_optional: true
   - name: test-aws-lambda-deployed
+    disable: true
     commands:
       - command: expansions.update
         type: setup
@@ -2577,6 +2636,28 @@ tasks:
       - name: run-lint-checks
         variant: lint
         patch_optional: true
+  - name: test-dsc-replica_set
+    tags:
+      - dsc
+    commands:
+      - command: expansions.update
+        type: setup
+        params:
+          updates:
+            - {key: DSC, value: 'on'}
+            - {key: DSC_SLS_TAG, value: 59439975cde2bb719058bd37a71a424c0ecca778-mainline}
+            - {key: AUTH, value: noauth}
+            - {key: SSL, value: nossl}
+            - {key: CLIENT_ENCRYPTION, value: 'true'}
+            - {key: TEST_CSFLE, value: 'true'}
+      - func: install dependencies
+      - func: start dsc
+      - func: fetch dsc crypt_shared
+      - func: run tests
+    depends_on:
+      - name: run-lint-checks
+        variant: lint
+        patch_optional: true
   - name: test-latest-server-noauth
     tags:
       - latest
@@ -4140,6 +4221,7 @@ post:
   - func: reset aws instance profile
   - func: upload test results
   - func: stop mongodb
+  - func: stop dsc
   - func: upload coverage report
   - func: cleanup
 ignore:
@@ -4598,9 +4680,9 @@ buildvariants:
       - test-6.0-csfle-mongocryptd
       - test-5.0-csfle-mongocryptd
       - test-4.4-csfle-mongocryptd
-  - name: macos-14-arm64
-    display_name: MacOS 14 ARM Node24
-    run_on: macos-14-arm64
+  - name: macos-15-arm64
+    display_name: MacOS 15 ARM Node24
+    run_on: macos-15-arm64
     expansions:
       NODE_LTS_VERSION: 24
       CLIENT_ENCRYPTION: true
@@ -4745,6 +4827,14 @@ buildvariants:
     run_on: rhel80-large
     tasks:
       - test_atlas_task_group_search_indexes
+  - name: ubuntu2404-test-dsc
+    display_name: Disaggregated Storage (DSC) Tests
+    run_on: ubuntu2404-large
+    expansions:
+      NODE_LTS_VERSION: 24
+    batchtime: 1440
+    tasks:
+      - .dsc
   - name: resource management tests
     display_name: resource management tests
     run_on: rhel80-large
