@@ -227,6 +227,7 @@ describe('Indexes', function () {
 
     context('when version is specified as an option', function () {
       it('does not attach `v` to the command', async () => {
+        // @ts-expect-error: version is an index option, it is not accepted as a command option
         await collection.createIndexes([{ key: { age: 1 } }], { version: 1 });
         const { command } = started[0];
         expect(command).to.exist;
@@ -236,6 +237,7 @@ describe('Indexes', function () {
 
     context('when version is provided in the index description and the options', function () {
       it('the value in the description takes precedence', async () => {
+        // @ts-expect-error: version is an index option, it is not accepted as a command option
         await collection.createIndexes([{ key: { age: 1 }, version: 1 }], { version: 0 });
         const { command } = started[0];
         expect(command).to.exist;
@@ -248,6 +250,7 @@ describe('Indexes', function () {
       function () {
         it('does not specify a version from the `version` provided in the options', async () => {
           await collection.createIndexes([{ key: { age: 1 }, version: 1 }, { key: { date: 1 } }], {
+            // @ts-expect-error: version is an index option, it is not accepted as a command option
             version: 0
           });
           const { command } = started[0];
@@ -820,7 +823,6 @@ describe('Indexes', function () {
       'should run command with commitQuorum if specified on collection.createIndexes',
       commitQuorumTest((db, collection) =>
         collection.createIndexes([{ key: { a: 1 } }], {
-          // @ts-expect-error revaluate this?
           writeConcern: { w: 'majority' },
           commitQuorum: 0
         })

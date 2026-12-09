@@ -79,14 +79,12 @@ expectNotAssignable<CreateIndexOptions>({ collation: { locale: 'en' } });
 // index options do not belong in the command options bag
 expectNotAssignable<CreateIndexOptions>({ unique: true });
 
-// The legacy interface combines index and command options and stays closed, so a misspelled option is
-// still caught at compile time where it is still used, `createIndexes`.
+// `CreateIndexesOptions` is the same type as `CreateIndexOptions`, so an option that is not declared
+// on it is caught at compile time.
 expectNotAssignable<CreateIndexesOptions>({ anOptionTheDriverDoesNotKnowAbout: true });
 
-// `IndexDescription` picks its index options from `CreateIndexesOptions`, and `Pick` carries each
-// property's doc comment along with it. `createIndexes` takes index options from
-// `IndexDescription`, and `listIndexes` returns them on `IndexDescriptionInfo`, so a field-level
-// deprecation on `CreateIndexesOptions` would wrongly mark them deprecated in both places.
+// `createIndexes` takes index options from `IndexDescription`, and `listIndexes` returns them on
+// `IndexDescriptionInfo`. None of these options is deprecated.
 declare const description: IndexDescription;
 expectNotDeprecated(description.unique);
 expectNotDeprecated(description.default_language);

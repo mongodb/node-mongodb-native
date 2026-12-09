@@ -60,7 +60,6 @@ import {
 } from './operations/find_and_modify';
 import {
   CreateIndexesOperation,
-  type CreateIndexesOptions,
   type CreateIndexOptions,
   type DropIndexesOptions,
   DropIndexOperation,
@@ -614,7 +613,7 @@ export class Collection<TSchema extends Document = Document> {
   }
 
   /**
-   * Creates an index on the db and collection collection.
+   * Creates an index on the collection.
    *
    * @param indexSpec - The field name or index specification to create an index for
    *
@@ -643,11 +642,11 @@ export class Collection<TSchema extends Document = Document> {
   createIndex(indexSpec: IndexSpecification): Promise<string>;
 
   /**
-   * Creates an index on the db and collection collection.
+   * Creates an index on the collection.
    *
    * Options for the index itself are given in `indexOptions`, and options for the
    * `createIndexes` command are given separately in `commandOptions`. Unknown fields in
-   * `indexOptions` are passed through to the server for validation rather than being dropped.
+   * `indexOptions` are sent to the server, which validates them.
    *
    * @param keys - The field name or index specification to create an index for
    * @param indexOptions - Settings for the index, or `undefined` if there are none
@@ -677,9 +676,7 @@ export class Collection<TSchema extends Document = Document> {
   }
 
   /**
-   * Creates multiple indexes in the collection, this method is only supported for
-   * MongoDB 2.6 or higher. Earlier version of MongoDB will throw a command not supported
-   * error.
+   * Creates multiple indexes in the collection.
    *
    * **Note**: Unlike {@link Collection#createIndex| createIndex}, this function takes in raw index specifications.
    * Index specifications are defined {@link https://www.mongodb.com/docs/manual/reference/command/createIndexes/| here}.
@@ -709,7 +706,7 @@ export class Collection<TSchema extends Document = Document> {
    */
   async createIndexes(
     indexSpecs: IndexDescription[],
-    commandOptions?: CreateIndexesOptions
+    commandOptions?: CreateIndexOptions
   ): Promise<string[]> {
     return await executeOperation(
       this.client,

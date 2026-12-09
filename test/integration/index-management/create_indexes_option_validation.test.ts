@@ -18,8 +18,7 @@ import {
  * so index options and command options never mix. `createIndex(keys, indexOptions, commandOptions)`
  * (on `Collection`, and as `createIndex(name, keys, indexOptions, commandOptions)` on `Db`) takes
  * them as separate parameters, so the separation is the caller's responsibility: a command
- * option left in `indexOptions` is forwarded to the server verbatim and the server rejects it,
- * which is the intended (and loud) outcome rather than something the driver silently repairs.
+ * option left in `indexOptions` is forwarded to the server verbatim and the server rejects it.
  */
 
 /**

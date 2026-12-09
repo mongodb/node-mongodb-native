@@ -454,7 +454,7 @@ export class Db {
    *
    * Options for the index itself are given in `indexOptions`, and options for the
    * `createIndexes` command are given separately in `commandOptions`. Unknown fields in
-   * `indexOptions` are passed through to the server for validation rather than being dropped.
+   * `indexOptions` are sent to the server, which validates them.
    *
    * @param name - Name of the collection to create the index on.
    * @param indexSpec - Specify the field to index, or an index specification
