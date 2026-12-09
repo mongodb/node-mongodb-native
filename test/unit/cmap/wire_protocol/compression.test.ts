@@ -232,4 +232,102 @@ describe('getZstdLibrary()', function () {
       });
     });
   });
+
+  context('when a list of libraries is given', function () {
+    it("does not load the add-on when the list is ['built-in']", function () {
+      if (!hasBuiltInZstd) {
+        this.skip();
+      }
+      const load = sinon.spy(Module as any, '_load');
+
+      const library = getZstdLibrary(['built-in']);
+
+      expect(library).to.not.have.property('kModuleError');
+      expect(load.getCalls().map(call => call.args[0])).to.not.include('@mongodb-js/zstd');
+    });
+
+    it("prefers the built-in implementation when the list is ['built-in', 'add-on']", async function () {
+      if (!hasBuiltInZstd) {
+        this.skip();
+      }
+      const builtInCompress = sinon.spy(zlib, 'zstdCompress');
+      const addonCompress = sinon.spy(zstd, 'compress');
+
+      const library = getZstdLibrary(['built-in', 'add-on']);
+      if ('kModuleError' in library) throw library.kModuleError;
+      await library.compress(buffer, 3);
+
+      expect(builtInCompress).to.have.been.calledOnce;
+      expect(addonCompress).to.not.have.been.called;
+    });
+
+    it("returns an error that mentions the option when the list is ['add-on'] and it is not installed", function () {
+      hideAddon();
+
+      const library = getZstdLibrary(['add-on']);
+
+      expect(library)
+        .to.have.property('kModuleError')
+        .that.is.instanceOf(MongoMissingDependencyError);
+      expect(library)
+        .to.have.nested.property('kModuleError.message')
+        .that.includes('zstdLibraries');
+    });
+
+    it("returns an error that mentions the option when the list is ['built-in'] and Node.js has no built-in zstd", function () {
+      hideBuiltIn();
+
+      const library = getZstdLibrary(['built-in']);
+
+      expect(library)
+        .to.have.property('kModuleError')
+        .that.is.instanceOf(MongoMissingDependencyError);
+      expect(library)
+        .to.have.nested.property('kModuleError.message')
+        .that.includes('zstdLibraries');
+    });
+  });
+});
+
+describe('zstd library selection per call', function () {
+  const buffer = Buffer.from('test', 'utf8');
+
+  beforeEach(function () {
+    if (!hasBuiltInZstd) {
+      this.skip();
+    }
+  });
+
+  afterEach(function () {
+    sinon.restore();
+  });
+
+  it('compresses with the library given in the options of each call', async function () {
+    const builtInCompress = sinon.spy(zlib, 'zstdCompress');
+    const addonCompress = sinon.spy(zstd, 'compress');
+
+    await compress(
+      { agreedCompressor: 'zstd', zlibCompressionLevel: 0, zstdLibraries: ['built-in'] },
+      buffer
+    );
+    await compress(
+      { agreedCompressor: 'zstd', zlibCompressionLevel: 0, zstdLibraries: ['add-on'] },
+      buffer
+    );
+
+    expect(builtInCompress).to.have.been.calledOnce;
+    expect(addonCompress).to.have.been.calledOnce;
+  });
+
+  it('decompresses with the library given for each call', async function () {
+    const compressed = await zstd.compress(buffer, 3);
+    const builtInDecompress = sinon.spy(zlib, 'zstdDecompress');
+    const addonDecompress = sinon.spy(zstd, 'decompress');
+
+    expect(await decompress(Compressor.zstd, compressed, ['built-in'])).to.deep.equal(buffer);
+    expect(await decompress(Compressor.zstd, compressed, ['add-on'])).to.deep.equal(buffer);
+
+    expect(builtInDecompress).to.have.been.calledOnce;
+    expect(addonDecompress).to.have.been.calledOnce;
+  });
 });

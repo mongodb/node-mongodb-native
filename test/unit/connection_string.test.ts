@@ -308,6 +308,59 @@ describe('Connection String', function () {
     expect(options.zlibCompressionLevel).to.equal(4);
   });
 
+  describe('zstdLibraries option', function () {
+    it('defaults to the add-on first with the built-in as a fallback', function () {
+      const options = parseOptions('mongodb://localhost');
+      expect(options.zstdLibraries).to.deep.equal(['add-on', 'built-in']);
+    });
+
+    it('preserves the order of an array from the options object', function () {
+      const options = parseOptions('mongodb://localhost', {
+        zstdLibraries: ['built-in', 'add-on']
+      });
+      expect(options.zstdLibraries).to.deep.equal(['built-in', 'add-on']);
+    });
+
+    it('accepts a single library', function () {
+      const options = parseOptions('mongodb://localhost', { zstdLibraries: ['built-in'] });
+      expect(options.zstdLibraries).to.deep.equal(['built-in']);
+    });
+
+    it('throws when given in the connection string', function () {
+      expect(() => parseOptions('mongodb://localhost/?zstdLibraries=built-in,add-on')).to.throw(
+        MongoInvalidArgumentError,
+        /must be an array/
+      );
+    });
+
+    it('removes duplicates and keeps the first occurrence', function () {
+      const options = parseOptions('mongodb://localhost', {
+        zstdLibraries: ['built-in', 'add-on', 'built-in']
+      });
+      expect(options.zstdLibraries).to.deep.equal(['built-in', 'add-on']);
+    });
+
+    it('throws when a value is not a valid library', function () {
+      expect(() =>
+        parseOptions('mongodb://localhost', { zstdLibraries: ['native'] as any })
+      ).to.throw(MongoInvalidArgumentError, /not a valid zstd library/);
+    });
+
+    it('throws when the list is empty', function () {
+      expect(() => parseOptions('mongodb://localhost', { zstdLibraries: [] })).to.throw(
+        MongoInvalidArgumentError,
+        /at least one value/
+      );
+    });
+
+    it('throws when the value is not an array', function () {
+      expect(() => parseOptions('mongodb://localhost', { zstdLibraries: 1 as any })).to.throw(
+        MongoInvalidArgumentError,
+        /must be an array/
+      );
+    });
+  });
+
   it('should parse `readConcernLevel`', function () {
     const options = parseOptions('mongodb://localhost/?readConcernLevel=local');
     expect(options).to.have.property('readConcern');

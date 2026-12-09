@@ -7,6 +7,7 @@ import type { Document } from './bson';
 import { MongoCredentials } from './cmap/auth/mongo_credentials';
 import { AUTH_MECHS_AUTH_SRC_EXTERNAL, AuthMechanism } from './cmap/auth/providers';
 import { Compressor, type CompressorName } from './cmap/wire_protocol/compression';
+import { ZSTD_LIBRARY_NAMES, type ZstdLibraryName } from './deps';
 import { Encrypter } from './encrypter';
 import { MongoAPIError, MongoInvalidArgumentError, MongoParseError } from './error';
 import {
@@ -1407,6 +1408,27 @@ export const OPTIONS = {
   zlibCompressionLevel: {
     default: 0,
     type: 'int'
+  },
+  zstdLibraries: {
+    default: ['add-on', 'built-in'],
+    transform({ values: [value] }) {
+      if (!Array.isArray(value)) {
+        throw new MongoInvalidArgumentError('zstdLibraries must be an array');
+      }
+      const libraries = new Set<ZstdLibraryName>();
+      for (const library of value) {
+        if (!ZSTD_LIBRARY_NAMES.includes(library)) {
+          throw new MongoInvalidArgumentError(
+            `zstdLibraries contains a value that is not a valid zstd library. Must be one of: ${ZSTD_LIBRARY_NAMES.join(', ')}.`
+          );
+        }
+        libraries.add(library);
+      }
+      if (libraries.size === 0) {
+        throw new MongoInvalidArgumentError('zstdLibraries must contain at least one value');
+      }
+      return [...libraries];
+    }
   },
   mongodbLogPath: {
     transform({ values: [value] }) {
