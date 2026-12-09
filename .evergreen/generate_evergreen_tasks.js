@@ -876,9 +876,10 @@ SINGLETON_TASKS.push({
   commands: [
     updateExpansions({
       DSC: 'on',
-      // Without a pinned tag, setup.sh picks the newest SLS image, and recent images fail to start
-      // (StartLog "store_id mismatch"). Same tag as the C driver's DSC tasks (mongo-c-driver#2552).
-      DSC_SLS_TAG: 'linux-x86-64-f987ae59a6f61e0b4e3edc73663992e15c4e9261',
+      // Pinned so that a new SLS image cannot break these tasks without a change here. Use a
+      // `<sha>-mainline` tag: those are built from SLS main and are not pruned from ECR, unlike other
+      // tags. The SLS team asks consumers to move to a newer image every few months.
+      DSC_SLS_TAG: '59439975cde2bb719058bd37a71a424c0ecca778-mainline',
       AUTH: 'noauth',
       SSL: 'nossl',
       CLIENT_ENCRYPTION: true,
