@@ -2645,7 +2645,7 @@ tasks:
         params:
           updates:
             - {key: DSC, value: 'on'}
-            - {key: DSC_SLS_TAG, value: linux-x86-64-f987ae59a6f61e0b4e3edc73663992e15c4e9261}
+            - {key: DSC_SLS_TAG, value: 59439975cde2bb719058bd37a71a424c0ecca778-mainline}
             - {key: AUTH, value: noauth}
             - {key: SSL, value: nossl}
             - {key: CLIENT_ENCRYPTION, value: 'true'}
