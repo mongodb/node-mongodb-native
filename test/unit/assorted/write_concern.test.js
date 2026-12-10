@@ -136,10 +136,7 @@ describe('Command Write Concern', function () {
     writeConcernTest('createIndexes', (db, writeConcernTestOptions) =>
       db
         .collection('indexOptionDefault')
-        .createIndex(
-          { a: 1 },
-          Object.assign({ indexOptionDefaults: true }, writeConcernTestOptions)
-        )
+        .createIndex({ a: 1 }, { indexOptionDefaults: true }, writeConcernTestOptions)
     ));
 
   it('successfully pass through writeConcern to drop command', () =>

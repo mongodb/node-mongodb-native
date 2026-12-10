@@ -10,24 +10,15 @@ import {
 } from '../../mongodb';
 
 /**
- * The two parameter form filters index options against an allowlist before sending them
- * to the server, so options the server supports but the driver has not learned about yet are
- * silently dropped. The three parameter form —
- * `createIndex(keys, indexOptions, commandOptions)` — turns the filter off: supplying command
- * options separately is what opts a caller into passthrough.
+ * Index options are never filtered by the driver: options the server supports but the driver has
+ * not learned about yet are sent to the server as they are, and the server validates them.
  *
  * `createIndex` and `createIndexes` are separated here because they build their index descriptions
  * by different routes. `createIndexes` receives `IndexDescription` objects the user wrote directly,
- * so index options and command options never mix. `createIndex` takes a single flat options bag
- * that is *both*, and only becomes an index description via a merge in `fromIndexSpecification` —
- * which is why turning the allowlist off is far more delicate on that path.
- *
- * The allowlist is what sorts that mixed bag today: index options survive into the description and
- * everything else is dropped. Turning it off removes the only mechanism doing that sorting, so on
- * the three parameter overload the separation becomes the caller's responsibility — index options
- * in the second parameter, command options in the third. A command option left in the second
- * parameter is forwarded to the server verbatim and the server rejects it, which is the intended
- * (and loud) outcome rather than something the driver silently repairs.
+ * so index options and command options never mix. `createIndex(keys, indexOptions, commandOptions)`
+ * (on `Collection`, and as `createIndex(name, keys, indexOptions, commandOptions)` on `Db`) takes
+ * them as separate parameters, so the separation is the caller's responsibility: a command
+ * option left in `indexOptions` is forwarded to the server verbatim and the server rejects it.
  */
 
 /**
@@ -76,9 +67,7 @@ describe('createIndex option validation', function () {
     await client.close();
   });
 
-  // The two parameter overload keeps the historical behaviour: one flat options bag, sorted by the
-  // allowlist. These tests guard that the filter is still in place and still doing the sorting.
-  describe('when only index options are given (two parameter form)', function () {
+  describe('when no command options are given', function () {
     it('sends only the key and a generated name for a bare call', async function () {
       await collection.createIndex({ a: 1 });
 
@@ -88,7 +77,8 @@ describe('createIndex option validation', function () {
     it('sends index options and maps version to v', async function () {
       await collection.createIndex(
         { b: 1 },
-        { unique: true, sparse: true, name: 'b_ix', version: 2 }
+        { unique: true, sparse: true, name: 'b_ix', version: 2 },
+        undefined
       );
 
       expect(sentIndexes()).to.deep.equal([
@@ -99,7 +89,8 @@ describe('createIndex option validation', function () {
     it('sends text index options', async function () {
       await collection.createIndex(
         { c: 'text' },
-        { weights: { c: 5 }, default_language: 'english', textIndexVersion: 3 }
+        { weights: { c: 5 }, default_language: 'english', textIndexVersion: 3 },
+        undefined
       );
 
       expect(sentIndexes()).to.deep.equal([
@@ -113,17 +104,11 @@ describe('createIndex option validation', function () {
       ]);
     });
 
-    it('drops an unknown option from the options bag', async function () {
-      // @ts-expect-error: the legacy options type is closed; the unknown option is dropped at runtime
-      await collection.createIndex({ d: 1 }, { unique: true, notARealOption: true });
-
-      expect(sentIndexes()).to.deep.equal([{ unique: true, name: 'd_1', key: { d: 1 } }]);
-    });
-
     it('keeps user-supplied command options out of the index description', async function () {
       await collection.createIndex(
         { e: 1 },
-        { unique: true, comment: 'a comment', maxTimeMS: 1000, expireAfterSeconds: 100 }
+        { unique: true, expireAfterSeconds: 100 },
+        { comment: 'a comment', maxTimeMS: 1000 }
       );
 
       expect(sentIndexes()).to.deep.equal([
@@ -133,13 +118,13 @@ describe('createIndex option validation', function () {
     });
 
     it('keeps command options out of the index description for db.createIndex', async function () {
-      await db.createIndex('c', { f: 1 }, { unique: true, comment: 'a comment' });
+      await db.createIndex('c', { f: 1 }, { unique: true }, { comment: 'a comment' });
 
       expect(sentIndexes()).to.deep.equal([{ unique: true, name: 'f_1', key: { f: 1 } }]);
     });
   });
 
-  describe('when command options are given (three parameter form)', function () {
+  describe('when command options are given', function () {
     describe('and the command options are an empty object', function () {
       it('fails to create an index using an index option which the server does not recognize', async function () {
         const error = await collection
@@ -158,7 +143,7 @@ describe('createIndex option validation', function () {
         // option and the server rejects the command, so this test cannot run there.
         { requires: { mongodb: '>=6.0' } },
         async function () {
-          // `prepareUnique` is supported by the server but is not in the driver's allowlist
+          // `prepareUnique` is supported by the server but the driver does not know about it
           await collection.createIndex({ e: 1 }, { prepareUnique: true }, {});
 
           expect(sentIndexes()[0]).to.have.property('prepareUnique', true);
@@ -270,7 +255,7 @@ describe('createIndexes option validation', function () {
     await client.close();
   });
 
-  describe('when only index options are given (two parameter form)', function () {
+  describe('when no command options are given', function () {
     it('sends only the key and a generated name for a bare description', async function () {
       await collection.createIndexes([{ key: { a: 1 } }]);
 
@@ -287,15 +272,6 @@ describe('createIndexes option validation', function () {
         { name: 'b_ix', unique: true, v: 2, key: { b: 1 } },
         { hidden: true, expireAfterSeconds: 60, name: 'c_-1', key: { c: -1 } }
       ]);
-    });
-
-    it('drops an unknown option from an index description', async function () {
-      await collection.createIndexes([
-        // @ts-expect-error IndexDescription is a closed interface
-        { key: { d: 1 }, name: 'd_1', unique: true, notARealOption: true }
-      ]);
-
-      expect(sentIndexes()).to.deep.equal([{ name: 'd_1', unique: true, key: { d: 1 } }]);
     });
 
     it('keeps user-supplied command options out of the index description', async function () {
@@ -318,8 +294,7 @@ describe('createIndexes option validation', function () {
         .createIndexes(
           // @ts-expect-error IndexDescription is a closed interface
           [{ key: { d: 1 }, name: 'd_1', notARealOption: true }],
-          {},
-          true
+          {}
         )
         .catch(error => error);
 
@@ -337,8 +312,7 @@ describe('createIndexes option validation', function () {
         await collection.createIndexes(
           // @ts-expect-error IndexDescription is a closed interface
           [{ key: { e: 1 }, name: 'e_1', prepareUnique: true }],
-          {},
-          true
+          {}
         );
 
         expect(sentIndexes()[0]).to.have.property('prepareUnique', true);

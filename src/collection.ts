@@ -60,7 +60,6 @@ import {
 } from './operations/find_and_modify';
 import {
   CreateIndexesOperation,
-  type CreateIndexesOptions,
   type CreateIndexOptions,
   type DropIndexesOptions,
   DropIndexOperation,
@@ -614,7 +613,7 @@ export class Collection<TSchema extends Document = Document> {
   }
 
   /**
-   * Creates an index on the db and collection collection.
+   * Creates an index on the collection.
    *
    * @param indexSpec - The field name or index specification to create an index for
    *
@@ -643,25 +642,11 @@ export class Collection<TSchema extends Document = Document> {
   createIndex(indexSpec: IndexSpecification): Promise<string>;
 
   /**
-   * Creates an index on the db and collection collection.
-   *
-   * @param indexSpec - The field name or index specification to create an index for
-   * @param options - Settings for the index and the `createIndexes` command combined
-   *
-   * @deprecated Use the three parameter overload, which separates index options from
-   *   command options. This overload will be removed in a future major release.
-   */
-  createIndex(
-    indexSpec: IndexSpecification,
-    options: CreateIndexesOptions | undefined
-  ): Promise<string>;
-
-  /**
-   * Creates an index on the db and collection collection.
+   * Creates an index on the collection.
    *
    * Options for the index itself are given in `indexOptions`, and options for the
    * `createIndexes` command are given separately in `commandOptions`. Unknown fields in
-   * `indexOptions` are passed through to the server for validation rather than being dropped.
+   * `indexOptions` are sent to the server, which validates them.
    *
    * @param keys - The field name or index specification to create an index for
    * @param indexOptions - Settings for the index, or `undefined` if there are none
@@ -675,39 +660,23 @@ export class Collection<TSchema extends Document = Document> {
 
   async createIndex(
     indexSpec: IndexSpecification,
-    indexOptions?: CreateIndexesOptions | IndexOptions,
+    indexOptions?: IndexOptions,
     commandOptions?: CreateIndexOptions
   ): Promise<string> {
-    // When commandOptions is provided the caller has separated the two kinds of options, so the
-    // index options are forwarded as-is and only the command options inherit from the parent.
-    // Otherwise indexOptions is both, and it inherits from the parent as it always has.
-    const operation =
-      commandOptions == null
-        ? CreateIndexesOperation.fromIndexSpecification(
-            this,
-            this.collectionName,
-            indexSpec,
-            false,
-            resolveOptions(this, indexOptions), // at this point indexOptions is the combined index and command options
-            undefined
-          )
-        : CreateIndexesOperation.fromIndexSpecification(
-            this,
-            this.collectionName,
-            indexSpec,
-            true,
-            indexOptions,
-            resolveOptions(this, commandOptions)
-          );
+    const operation = CreateIndexesOperation.fromIndexSpecification(
+      this,
+      this.collectionName,
+      indexSpec,
+      indexOptions,
+      resolveOptions(this, commandOptions)
+    );
     const indexes = await executeOperation(this.client, operation);
 
     return indexes[0];
   }
 
   /**
-   * Creates multiple indexes in the collection, this method is only supported for
-   * MongoDB 2.6 or higher. Earlier version of MongoDB will throw a command not supported
-   * error.
+   * Creates multiple indexes in the collection.
    *
    * **Note**: Unlike {@link Collection#createIndex| createIndex}, this function takes in raw index specifications.
    * Index specifications are defined {@link https://www.mongodb.com/docs/manual/reference/command/createIndexes/| here}.
@@ -735,35 +704,9 @@ export class Collection<TSchema extends Document = Document> {
    * ]);
    * ```
    */
-  createIndexes(
-    indexSpecs: IndexDescription[],
-    commandOptions?: CreateIndexesOptions
-  ): Promise<string[]>;
-
-  /**
-   * Creates multiple indexes in the collection, opting into "pass through" behavior for index
-   * options the driver does not recognise.
-   *
-   * @param indexSpecs - An array of index specifications to be created
-   * @param commandOptions - Optional settings for the `createIndexes` command
-   * @param allowUnknownIndexOptions - When `true`, index options the driver does not recognise are
-   *   sent to the server instead of being dropped, for the server to validate.
-   *
-   * @deprecated Used to opt into "pass through" behavior, where options will be validated by the
-   *   server rather than the driver. In a future release this overload will be removed and the
-   *   default behavior will change from `false` to `true`.
-   */
-  createIndexes(
-    indexSpecs: IndexDescription[],
-    commandOptions: CreateIndexesOptions | undefined,
-    allowUnknownIndexOptions: boolean
-  ): Promise<string[]>;
-
   async createIndexes(
     indexSpecs: IndexDescription[],
-    commandOptions?: CreateIndexesOptions,
-    // TODO(NODE-7868): Remove allowUnknownIndexOptions with a default behavior of true in a future major version release
-    allowUnknownIndexOptions = false
+    commandOptions?: CreateIndexOptions
   ): Promise<string[]> {
     return await executeOperation(
       this.client,
@@ -771,8 +714,6 @@ export class Collection<TSchema extends Document = Document> {
         this,
         this.collectionName,
         indexSpecs,
-        // TODO(NODE-7868): Remove allowUnknownIndexOptions with a default behavior of true in a future major version release
-        allowUnknownIndexOptions,
         resolveOptions(this, { ...commandOptions, maxTimeMS: undefined })
       )
     );

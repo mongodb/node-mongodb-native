@@ -1,9 +1,10 @@
-import { expectAssignable, expectDeprecated, expectNotAssignable, expectNotDeprecated } from 'tsd';
+import { expectAssignable, expectError, expectNotAssignable, expectNotDeprecated } from 'tsd';
 
 import type {
   Collection,
   CreateIndexesOptions,
   CreateIndexOptions,
+  Db,
   IndexDescription,
   IndexDescriptionInfo,
   IndexOptions
@@ -78,14 +79,12 @@ expectNotAssignable<CreateIndexOptions>({ collation: { locale: 'en' } });
 // index options do not belong in the command options bag
 expectNotAssignable<CreateIndexOptions>({ unique: true });
 
-// The legacy interface combines index and command options and stays closed, so a misspelled option is
-// still caught at compile time on the two parameter overload.
+// `CreateIndexesOptions` is the same type as `CreateIndexOptions`, so an option that is not declared
+// on it is caught at compile time.
 expectNotAssignable<CreateIndexesOptions>({ anOptionTheDriverDoesNotKnowAbout: true });
 
-// `IndexDescription` picks its index options from `CreateIndexesOptions`, and `Pick` carries each
-// property's doc comment along with it. `createIndexes` takes index options from
-// `IndexDescription`, and `listIndexes` returns them on `IndexDescriptionInfo`, so a field-level
-// deprecation on `CreateIndexesOptions` would wrongly mark them deprecated in both places.
+// `createIndexes` takes index options from `IndexDescription`, and `listIndexes` returns them on
+// `IndexDescriptionInfo`. None of these options is deprecated.
 declare const description: IndexDescription;
 expectNotDeprecated(description.unique);
 expectNotDeprecated(description.default_language);
@@ -94,15 +93,18 @@ declare const listed: IndexDescriptionInfo;
 expectNotDeprecated(listed.unique);
 expectNotDeprecated(listed.default_language);
 
-// Only the two parameter overload is deprecated.
-// Omitting the second argument should resolve to the single parameter overload
+// `createIndex` only has the single parameter and the three parameter overloads.
 declare const collection: Collection;
 expectNotDeprecated(collection.createIndex({ a: 1 }));
-expectDeprecated(collection.createIndex({ a: 1 }, {}));
-expectDeprecated(collection.createIndex({ a: 1 }, { unique: true }));
 expectNotDeprecated(collection.createIndex({ a: 1 }, undefined, undefined));
 expectNotDeprecated(collection.createIndex({ a: 1 }, { unique: true }, { commitQuorum: 2 }));
-// Confirm that `createIndex({ a: 1 }, undefined)` is treated as the deprecated two parameter overload.
-expectDeprecated(collection.createIndex({ a: 1 }, undefined));
-declare const maybeOptions: CreateIndexesOptions | undefined;
-expectDeprecated(collection.createIndex({ a: 1 }, maybeOptions));
+expectError(collection.createIndex({ a: 1 }, {}));
+expectError(collection.createIndex({ a: 1 }, { unique: true }));
+expectError(collection.createIndex({ a: 1 }, undefined));
+
+// `Db.createIndex` has the same two overloads.
+declare const db: Db;
+expectNotDeprecated(db.createIndex('c', { a: 1 }));
+expectNotDeprecated(db.createIndex('c', { a: 1 }, { unique: true }, { commitQuorum: 2 }));
+expectError(db.createIndex('c', { a: 1 }, {}));
+expectError(db.createIndex('c', { a: 1 }, { unique: true }));
