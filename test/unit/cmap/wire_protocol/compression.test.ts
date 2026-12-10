@@ -1,9 +1,16 @@
 import * as zstd from '@mongodb-js/zstd';
 import { expect } from 'chai';
+import * as Module from 'module';
 import * as sinon from 'sinon';
 import * as zlib from 'zlib';
 
-import { compress, Compressor, decompress, getZstdLibrary } from '../../../mongodb';
+import {
+  compress,
+  Compressor,
+  decompress,
+  getZstdLibrary,
+  MongoMissingDependencyError
+} from '../../../mongodb';
 
 const hasBuiltInZstd =
   typeof zlib.zstdCompress === 'function' && typeof zlib.zstdDecompress === 'function';
@@ -92,59 +99,39 @@ describe('compression', function () {
 describe('getZstdLibrary()', function () {
   const buffer = Buffer.from('test', 'utf8');
 
+  // Makes `require('@mongodb-js/zstd')` fail the way it does when the package is not installed
+  function hideAddon() {
+    const originalLoad = (Module as any)._load;
+    sinon.stub(Module as any, '_load').callsFake(function (
+      this: unknown,
+      request: string,
+      ...rest
+    ) {
+      if (request === '@mongodb-js/zstd') {
+        throw new Error("Cannot find module '@mongodb-js/zstd'");
+      }
+      return originalLoad.call(this, request, ...rest);
+    });
+  }
+
+  function hideBuiltIn() {
+    // Node.js versions before 22.15.0 have no built-in zstd, so there is nothing to hide
+    if (hasBuiltInZstd) {
+      sinon.stub(zlib, 'zstdCompress').value(undefined);
+      sinon.stub(zlib, 'zstdDecompress').value(undefined);
+    }
+  }
+
   afterEach(function () {
     sinon.restore();
   });
 
-  context('when Node.js provides built-in zstd', function () {
-    beforeEach(function () {
-      if (!hasBuiltInZstd) {
-        this.skip();
-      }
-    });
-
-    it('prefers the built-in implementation over @mongodb-js/zstd', async function () {
-      const builtInCompress = sinon.spy(zlib, 'zstdCompress');
-      const builtInDecompress = sinon.spy(zlib, 'zstdDecompress');
+  context('default behaviour when @mongodb-js/zstd is installed', function () {
+    it('prefers @mongodb-js/zstd over the built-in implementation', async function () {
       const addonCompress = sinon.spy(zstd, 'compress');
       const addonDecompress = sinon.spy(zstd, 'decompress');
-
-      const library = getZstdLibrary();
-      if ('kModuleError' in library) throw library.kModuleError;
-      const compressed = await library.compress(buffer, 3);
-      expect(await library.decompress(compressed)).to.deep.equal(buffer);
-
-      expect(builtInCompress).to.have.been.calledOnce;
-      expect(builtInDecompress).to.have.been.calledOnce;
-      expect(addonCompress).to.not.have.been.called;
-      expect(addonDecompress).to.not.have.been.called;
-    });
-
-    it('passes the compression level to the built-in implementation', async function () {
-      const builtInCompress = sinon.spy(zlib, 'zstdCompress');
-
-      const library = getZstdLibrary();
-      if ('kModuleError' in library) throw library.kModuleError;
-      await library.compress(buffer, 7);
-
-      expect(builtInCompress.firstCall.args[1]).to.deep.equal({
-        params: { [zlib.constants.ZSTD_c_compressionLevel]: 7 }
-      });
-    });
-  });
-
-  context('when Node.js does not provide built-in zstd', function () {
-    beforeEach(function () {
-      // Node.js versions before 22.15.0 have no built-in zstd, so there is nothing to hide
-      if (hasBuiltInZstd) {
-        sinon.stub(zlib, 'zstdCompress').value(undefined);
-        sinon.stub(zlib, 'zstdDecompress').value(undefined);
-      }
-    });
-
-    it('falls back to @mongodb-js/zstd', async function () {
-      const addonCompress = sinon.spy(zstd, 'compress');
-      const addonDecompress = sinon.spy(zstd, 'decompress');
+      const builtInCompress = hasBuiltInZstd ? sinon.spy(zlib, 'zstdCompress') : null;
+      const builtInDecompress = hasBuiltInZstd ? sinon.spy(zlib, 'zstdDecompress') : null;
 
       const library = getZstdLibrary();
       if ('kModuleError' in library) throw library.kModuleError;
@@ -153,6 +140,192 @@ describe('getZstdLibrary()', function () {
 
       expect(addonCompress).to.have.been.calledOnceWith(buffer, 3);
       expect(addonDecompress).to.have.been.calledOnce;
+      if (builtInCompress && builtInDecompress) {
+        expect(builtInCompress).to.not.have.been.called;
+        expect(builtInDecompress).to.not.have.been.called;
+      }
     });
+  });
+
+  context('default behaviour when @mongodb-js/zstd is not installed', function () {
+    beforeEach(function () {
+      hideAddon();
+    });
+
+    context('when Node.js provides built-in zstd', function () {
+      beforeEach(function () {
+        if (!hasBuiltInZstd) {
+          this.skip();
+        }
+      });
+
+      it('falls back to the built-in implementation', async function () {
+        const builtInCompress = sinon.spy(zlib, 'zstdCompress');
+        const builtInDecompress = sinon.spy(zlib, 'zstdDecompress');
+        const addonCompress = sinon.spy(zstd, 'compress');
+        const addonDecompress = sinon.spy(zstd, 'decompress');
+
+        const library = getZstdLibrary();
+        if ('kModuleError' in library) throw library.kModuleError;
+        const compressed = await library.compress(buffer, 3);
+        expect(await library.decompress(compressed)).to.deep.equal(buffer);
+
+        expect(builtInCompress).to.have.been.calledOnce;
+        expect(builtInDecompress).to.have.been.calledOnce;
+        expect(addonCompress).to.not.have.been.called;
+        expect(addonDecompress).to.not.have.been.called;
+      });
+
+      it('passes the compression level to the built-in implementation', async function () {
+        const builtInCompress = sinon.spy(zlib, 'zstdCompress');
+
+        const library = getZstdLibrary();
+        if ('kModuleError' in library) throw library.kModuleError;
+        await library.compress(buffer, 7);
+
+        expect(builtInCompress.firstCall.args[1]).to.deep.equal({
+          params: { [zlib.constants.ZSTD_c_compressionLevel]: 7 }
+        });
+      });
+
+      it('produces data that @mongodb-js/zstd can decompress', async function () {
+        const library = getZstdLibrary();
+        if ('kModuleError' in library) throw library.kModuleError;
+        const compressed = await library.compress(buffer, 3);
+        expect(await zstd.decompress(Buffer.from(compressed))).to.deep.equal(buffer);
+      });
+
+      it('decompresses data compressed by @mongodb-js/zstd', async function () {
+        const library = getZstdLibrary();
+        if ('kModuleError' in library) throw library.kModuleError;
+        const compressed = await zstd.compress(buffer, 3);
+        expect(await library.decompress(compressed)).to.deep.equal(buffer);
+      });
+    });
+
+    context('when Node.js does not provide built-in zstd', function () {
+      beforeEach(function () {
+        hideBuiltIn();
+      });
+
+      it('returns a missing dependency error', function () {
+        const library = getZstdLibrary();
+
+        expect(library)
+          .to.have.property('kModuleError')
+          .that.is.instanceOf(MongoMissingDependencyError);
+        expect(library).to.have.nested.property('kModuleError.dependencyName', 'zstd');
+      });
+    });
+  });
+
+  context("when the library is 'addon'", function () {
+    it('uses @mongodb-js/zstd', async function () {
+      const addonCompress = sinon.spy(zstd, 'compress');
+      const builtInCompress = hasBuiltInZstd ? sinon.spy(zlib, 'zstdCompress') : null;
+
+      const library = getZstdLibrary('addon');
+      if ('kModuleError' in library) throw library.kModuleError;
+      await library.compress(buffer, 3);
+
+      expect(addonCompress).to.have.been.calledOnce;
+      if (builtInCompress) {
+        expect(builtInCompress).to.not.have.been.called;
+      }
+    });
+
+    it('does not fall back to the built-in implementation', function () {
+      hideAddon();
+
+      const library = getZstdLibrary('addon');
+
+      expect(library)
+        .to.have.property('kModuleError')
+        .that.is.instanceOf(MongoMissingDependencyError);
+      expect(library).to.have.nested.property('kModuleError.message').that.includes('zstdLibrary');
+    });
+  });
+
+  context("when the library is 'builtin'", function () {
+    it('does not load @mongodb-js/zstd', function () {
+      if (!hasBuiltInZstd) {
+        this.skip();
+      }
+      const load = sinon.spy(Module as any, '_load');
+
+      const library = getZstdLibrary('builtin');
+
+      expect(library).to.not.have.property('kModuleError');
+      expect(load.getCalls().map(call => call.args[0])).to.not.include('@mongodb-js/zstd');
+    });
+
+    it('uses the built-in implementation', async function () {
+      if (!hasBuiltInZstd) {
+        this.skip();
+      }
+      const builtInCompress = sinon.spy(zlib, 'zstdCompress');
+      const addonCompress = sinon.spy(zstd, 'compress');
+
+      const library = getZstdLibrary('builtin');
+      if ('kModuleError' in library) throw library.kModuleError;
+      await library.compress(buffer, 3);
+
+      expect(builtInCompress).to.have.been.calledOnce;
+      expect(addonCompress).to.not.have.been.called;
+    });
+
+    it('does not fall back to @mongodb-js/zstd when Node.js has no built-in zstd', function () {
+      hideBuiltIn();
+
+      const library = getZstdLibrary('builtin');
+
+      expect(library)
+        .to.have.property('kModuleError')
+        .that.is.instanceOf(MongoMissingDependencyError);
+      expect(library).to.have.nested.property('kModuleError.message').that.includes('zstdLibrary');
+    });
+  });
+});
+
+describe('zstd library selection per call', function () {
+  const buffer = Buffer.from('test', 'utf8');
+
+  beforeEach(function () {
+    if (!hasBuiltInZstd) {
+      this.skip();
+    }
+  });
+
+  afterEach(function () {
+    sinon.restore();
+  });
+
+  it('compresses with the library given in the options of each call', async function () {
+    const builtInCompress = sinon.spy(zlib, 'zstdCompress');
+    const addonCompress = sinon.spy(zstd, 'compress');
+
+    await compress(
+      { agreedCompressor: 'zstd', zlibCompressionLevel: 0, zstdLibrary: 'builtin' },
+      buffer
+    );
+    await compress(
+      { agreedCompressor: 'zstd', zlibCompressionLevel: 0, zstdLibrary: 'addon' },
+      buffer
+    );
+
+    expect(builtInCompress).to.have.been.calledOnce;
+    expect(addonCompress).to.have.been.calledOnce;
+  });
+
+  it('decompresses with the library given for each call', async function () {
+    const compressed = await zstd.compress(buffer, 3);
+    const builtInDecompress = sinon.spy(zlib, 'zstdDecompress');
+    const addonDecompress = sinon.spy(zstd, 'decompress');
+
+    expect(await decompress(Compressor.zstd, compressed, 'builtin')).to.deep.equal(buffer);
+    expect(await decompress(Compressor.zstd, compressed, 'addon')).to.deep.equal(buffer);
+
+    expect(builtInDecompress).to.have.been.calledOnce;
+    expect(addonDecompress).to.have.been.calledOnce;
   });
 });

@@ -2,7 +2,13 @@ import * as zlib from 'zlib';
 
 import { ByteUtils, readInt32LE } from '../../bson';
 import { LEGACY_HELLO_COMMAND, LEGACY_HELLO_COMMAND_CAMEL_CASE } from '../../constants';
-import { getSnappy, getZstdLibrary, type SnappyLib, type ZStandard } from '../../deps';
+import {
+  getSnappy,
+  getZstdLibrary,
+  type SnappyLib,
+  type ZStandard,
+  type ZstdLibraryName
+} from '../../deps';
 import { MongoDecompressionError, MongoInvalidArgumentError } from '../../error';
 import {
   type MessageHeader,
@@ -63,7 +69,9 @@ const zlibDeflate = (buf: zlib.InputType, options: zlib.ZlibOptions) => {
   });
 };
 
-let zstd: ZStandard;
+// One entry per requested library ('default' when none is requested): the loaded library, or the
+// module error when it is not available
+const zstdLibraryCache = new Map<ZstdLibraryName | 'default', ZStandard>();
 let Snappy: SnappyLib | null = null;
 function loadSnappy() {
   if (Snappy == null) {
@@ -88,7 +96,7 @@ export async function compress(
       return await Snappy.compress(dataToBeCompressed);
     }
     case 'zstd': {
-      loadZstd();
+      const zstd = loadZstd(options.zstdLibrary);
       if ('kModuleError' in zstd) {
         throw zstd['kModuleError'];
       }
@@ -111,7 +119,8 @@ export async function compress(
 // Decompress a message using the given compressor
 export async function decompress(
   compressorID: number,
-  compressedData: Uint8Array
+  compressedData: Uint8Array,
+  zstdLibrary?: ZstdLibraryName
 ): Promise<Uint8Array> {
   if (
     compressorID !== Compressor.snappy &&
@@ -130,7 +139,7 @@ export async function decompress(
       return await Snappy.uncompress(compressedData, { asBuffer: true });
     }
     case Compressor.zstd: {
-      loadZstd();
+      const zstd = loadZstd(zstdLibrary);
       if ('kModuleError' in zstd) {
         throw zstd['kModuleError'];
       }
@@ -146,12 +155,18 @@ export async function decompress(
 }
 
 /**
- * Load ZStandard if it is not already set.
+ * Returns the zstd implementation for the requested library, loading it on first use.
+ * Each requested library is resolved once per process, so clients with different selections
+ * each get their own choice.
  */
-function loadZstd() {
-  if (!zstd) {
-    zstd = getZstdLibrary();
+function loadZstd(library?: ZstdLibraryName): ZStandard {
+  const key = library ?? 'default';
+  let zstd = zstdLibraryCache.get(key);
+  if (zstd == null) {
+    zstd = getZstdLibrary(library);
+    zstdLibraryCache.set(key, zstd);
   }
+  return zstd;
 }
 
 const MESSAGE_HEADER_SIZE = 16;
@@ -184,7 +199,10 @@ export async function compressCommand(
  *
  * This method does not parse the response's BSON.
  */
-export async function decompressResponse(message: Uint8Array): Promise<OpMsgResponse | OpReply> {
+export async function decompressResponse(
+  message: Uint8Array,
+  options?: { zstdLibrary?: ZstdLibraryName }
+): Promise<OpMsgResponse | OpReply> {
   const messageHeader: MessageHeader = {
     length: readInt32LE(message, 0),
     requestId: readInt32LE(message, 4),
@@ -209,7 +227,7 @@ export async function decompressResponse(message: Uint8Array): Promise<OpMsgResp
 
   // recalculate based on wrapped opcode
   const ResponseType = header.opCode === OP_MSG ? OpMsgResponse : OpReply;
-  const messageBody = await decompress(compressorID, compressedBuffer);
+  const messageBody = await decompress(compressorID, compressedBuffer, options?.zstdLibrary);
   if (messageBody.length !== header.length) {
     throw new MongoDecompressionError('Message body and message header must be the same length');
   }

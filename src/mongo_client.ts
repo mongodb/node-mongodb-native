@@ -25,6 +25,7 @@ import { parseOptions, resolveSRVRecord } from './connection_string';
 import { MONGO_CLIENT_EVENTS } from './constants';
 import { type AbstractCursor } from './cursor/abstract_cursor';
 import { Db, type DbOptions } from './db';
+import type { ZstdLibraryName } from './deps';
 import type { Encrypter } from './encrypter';
 import { MongoInvalidArgumentError } from './error';
 import { MongoClientAuthProviders } from './mongo_client_auth_providers';
@@ -173,6 +174,13 @@ export interface MongoClientOptions extends BSONSerializeOptions, SupportedNodeC
   compressors?: CompressorName[] | string;
   /** An integer that specifies the compression level if using zlib for network compression. */
   zlibCompressionLevel?: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | undefined;
+  /**
+   * The zstd implementation to use for network compression: `'addon'` is the optional
+   * `@mongodb-js/zstd` package and `'builtin'` is Node.js' own zstd (Node.js 22.15.0 and later).
+   * When not set, `@mongodb-js/zstd` is used if it is installed, otherwise Node.js' built-in zstd.
+   * This option can only be passed in code, not in the connection string.
+   */
+  zstdLibrary?: ZstdLibraryName;
   /** The maximum number of hosts to connect to when using an srv connection string, a setting of `0` means unlimited hosts */
   srvMaxHosts?: number;
   /**
@@ -1084,6 +1092,7 @@ export interface MongoOptions
   directConnection: boolean;
   serverApi: ServerApi;
   compressors: CompressorName[];
+  zstdLibrary?: ZstdLibraryName;
   writeConcern: WriteConcern;
   dbName: string;
   /** @internal */

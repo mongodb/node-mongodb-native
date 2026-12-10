@@ -92,26 +92,64 @@ function getBuiltInZstdLibrary(): ZStandardLib | null {
   };
 }
 
-export function getZstdLibrary(): ZStandardLib | { kModuleError: MongoMissingDependencyError } {
-  const builtInZstd = getBuiltInZstdLibrary();
-  if (builtInZstd != null) {
-    return builtInZstd;
+/**
+ * @public
+ * The implementations the driver can use for zstd network compression:
+ * `'addon'` is the optional `@mongodb-js/zstd` package, `'builtin'` is Node.js' own zstd
+ * (available since Node.js 22.15.0).
+ */
+export type ZstdLibraryName = 'addon' | 'builtin';
+
+/** @internal */
+export const ZSTD_LIBRARY_NAMES: readonly ZstdLibraryName[] = Object.freeze(['addon', 'builtin']);
+
+function makeMissingZstdError(library: ZstdLibraryName | undefined, cause: Error) {
+  let message: string;
+  if (library == null) {
+    message =
+      'Built-in zstd is unavailable (requires Node.js 22.15.0 or later) and optional module `@mongodb-js/zstd` not found. Please upgrade Node.js or install `@mongodb-js/zstd` to enable zstd compression';
+  } else if (library === 'addon') {
+    message =
+      "Optional module `@mongodb-js/zstd` not found and the `zstdLibrary` option is set to 'addon'. Please install `@mongodb-js/zstd` or change the `zstdLibrary` option to enable zstd compression";
+  } else {
+    message =
+      "Built-in zstd is unavailable (requires Node.js 22.15.0 or later) and the `zstdLibrary` option is set to 'builtin'. Please upgrade Node.js or change the `zstdLibrary` option to enable zstd compression";
+  }
+  return makeErrorModule(
+    new MongoMissingDependencyError(message, { cause, dependencyName: 'zstd' })
+  );
+}
+
+/**
+ * Returns the zstd implementation selected by `library`: `'addon'` and `'builtin'` use only that
+ * implementation. When `library` is not set, `@mongodb-js/zstd` is used if it can be loaded,
+ * otherwise Node.js' built-in zstd. When no implementation can be loaded, returns a module
+ * error that is thrown on first use.
+ */
+export function getZstdLibrary(
+  library?: ZstdLibraryName
+): ZStandardLib | { kModuleError: MongoMissingDependencyError } {
+  let addOnError: Error | undefined;
+  if (library !== 'builtin') {
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      return require('@mongodb-js/zstd');
+    } catch (error) {
+      addOnError = error as Error;
+    }
   }
 
-  let ZStandard: ZStandardLib | { kModuleError: MongoMissingDependencyError };
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    ZStandard = require('@mongodb-js/zstd');
-  } catch (error) {
-    ZStandard = makeErrorModule(
-      new MongoMissingDependencyError(
-        'Built-in zstd is unavailable (requires Node.js 22.15.0 or later) and optional module `@mongodb-js/zstd` not found. Please upgrade Node.js or install `@mongodb-js/zstd` to enable zstd compression',
-        { cause: error, dependencyName: 'zstd' }
-      )
-    );
+  if (library !== 'addon') {
+    const builtInZstd = getBuiltInZstdLibrary();
+    if (builtInZstd != null) {
+      return builtInZstd;
+    }
   }
 
-  return ZStandard;
+  return makeMissingZstdError(
+    library,
+    addOnError ?? new Error('zlib.zstdCompress and zlib.zstdDecompress are not available')
+  );
 }
 
 /**
