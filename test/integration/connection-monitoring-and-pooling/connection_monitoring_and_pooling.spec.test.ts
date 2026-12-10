@@ -60,15 +60,5 @@ describe('Connection Monitoring and Pooling Spec Tests (Integration) - cmap-form
 describe('Connection Monitoring and Pooling Spec Tests (Integration) - logging', function () {
   const tests = loadSpecTests('connection-monitoring-and-pooling', 'logging');
 
-  runUnifiedSuite(tests, test => {
-    if (
-      [
-        'waitQueueMultiple should be included in connection pool created message when specified',
-        'waitQueueSize should be included in connection pool created message when specified'
-      ].includes(test.description)
-    ) {
-      return 'not applicable: waitQueueSize not supported';
-    }
-    return false;
-  });
+  runUnifiedSuite(tests);
 });
