@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [7.10.1](https://github.com/mongodb/node-mongodb-native/compare/v7.10.0...v7.10.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **NODE-7879:** Copy pipeline array in AggregationCursor.clone() ([#5071](https://github.com/mongodb/node-mongodb-native/issues/5071)) ([9bb195e](https://github.com/mongodb/node-mongodb-native/commit/9bb195e151ed1383e04eb202adc70276ae3b7aed))
+
 ## [7.10.0](https://github.com/mongodb/node-mongodb-native/compare/v7.9.1...v7.10.0) (2026-12-03)
 
 
