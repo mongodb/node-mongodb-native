@@ -3,7 +3,6 @@ import { type EventEmitter } from 'events';
 import { promises as fs } from 'fs';
 import * as http from 'http';
 import * as process from 'process';
-import { StringDecoder } from 'string_decoder';
 import { clearTimeout, setTimeout } from 'timers';
 import { domainToASCII } from 'url';
 
@@ -1150,9 +1149,11 @@ export const DriverStringUtils = {
     }
     const buf = new TextEncoder().encode(str);
     if (buf.length <= limit) return str;
-    const decoder = new StringDecoder('utf8');
-    // incomplete multi-byte chars will not be returned through decoder.write
-    return decoder.write(buf.subarray(0, limit));
+    // stream: true holds back an incomplete trailing multi-byte char instead of emitting U+FFFD
+    // ignoreBOM: true keeps a leading U+FEFF in the string, TextDecoder strips it by default
+    return new TextDecoder('utf-8', { ignoreBOM: true }).decode(buf.subarray(0, limit), {
+      stream: true
+    });
   }
 };
 
