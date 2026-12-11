@@ -625,7 +625,7 @@ export class Collection<TSchema extends Document = Document> {
    * await collection.createIndex({ a: 1, b: -1 });
    *
    * // Alternate syntax for { c: 1, d: -1 } that ensures order of indexes
-   * await collection.createIndex([ [c, 1], [d, -1] ]);
+   * await collection.createIndex([ ['c', 1], ['d', -1] ]);
    *
    * // Equivalent to { e: 1 }
    * await collection.createIndex('e');
@@ -636,7 +636,7 @@ export class Collection<TSchema extends Document = Document> {
    * // Equivalent to { h: 1, i: -1 }
    * await collection.createIndex([ { h: 1 }, { i: -1 } ]);
    *
-   * // Equivalent to { j: 1, k: -1, l: 2d }
+   * // Equivalent to { j: 1, k: -1, l: '2d' }
    * await collection.createIndex(['j', ['k', -1], { l: '2d' }])
    * ```
    */
@@ -722,14 +722,14 @@ export class Collection<TSchema extends Document = Document> {
    *   // Simple index on field fizz
    *   {
    *     key: { fizz: 1 },
-   *   }
+   *   },
    *   // wildcard index
    *   {
    *     key: { '$**': 1 }
    *   },
    *   // named index on darmok and jalad
    *   {
-   *     key: { darmok: 1, jalad: -1 }
+   *     key: { darmok: 1, jalad: -1 },
    *     name: 'tanagra'
    *   }
    * ]);
