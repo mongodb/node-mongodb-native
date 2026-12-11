@@ -35,9 +35,6 @@ updates:
       # ESLint 10 only reads eslint.config.* files, and this repo uses .eslintrc.json (NODE-7822, NODE-7817).
       - dependency-name: "eslint"
         versions: [">=10.0.0"]
-      # chalk 6+ requires Node 22 (NODE-7706).
-      - dependency-name: "chalk"
-        versions: [">=6.0.0"]
       # NODE-7622: @types/node 24+ breaks the cursor.stream() type test.
       # 25+ also breaks the Uint8Array typings in aws4.ts and state_machine.ts.
       - dependency-name: "@types/node"

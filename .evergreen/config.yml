@@ -759,7 +759,7 @@ tasks:
         type: setup
         params:
           updates:
-            - {key: NODE_LTS_VERSION, value: 20.19.0}
+            - {key: NODE_LTS_VERSION, value: 22.24.0}
       - func: assume secrets manager role
       - func: install dependencies
       - command: subprocess.exec
@@ -782,7 +782,7 @@ tasks:
         type: setup
         params:
           updates:
-            - {key: NODE_LTS_VERSION, value: 20.19.0}
+            - {key: NODE_LTS_VERSION, value: 22.24.0}
             - {key: VERSION, value: latest}
             - {key: TOPOLOGY, value: server}
             - {key: AUTH, value: noauth}
@@ -807,7 +807,7 @@ tasks:
         type: setup
         params:
           updates:
-            - {key: NODE_LTS_VERSION, value: 20.19.0}
+            - {key: NODE_LTS_VERSION, value: 22.24.0}
       - func: install dependencies
       - func: assume secrets manager role
       - command: subprocess.exec
@@ -830,7 +830,7 @@ tasks:
         type: setup
         params:
           updates:
-            - {key: NODE_LTS_VERSION, value: 20.19.0}
+            - {key: NODE_LTS_VERSION, value: 22.24.0}
             - {key: VERSION, value: latest}
             - {key: TOPOLOGY, value: server}
             - {key: AUTH, value: noauth}
@@ -1010,7 +1010,7 @@ tasks:
         type: setup
         params:
           updates:
-            - {key: NODE_LTS_VERSION, value: 20.19.0}
+            - {key: NODE_LTS_VERSION, value: 22.24.0}
       - func: install dependencies
       - command: ec2.assume_role
         params:
@@ -1057,7 +1057,7 @@ tasks:
         type: setup
         params:
           updates:
-            - {key: NODE_LTS_VERSION, value: 20.19.0}
+            - {key: NODE_LTS_VERSION, value: 22.24.0}
       - func: install dependencies
       - func: switch source
         vars:
@@ -1085,7 +1085,7 @@ tasks:
             - {key: AUTH, value: auth}
             - {key: SSL, value: nossl}
             - {key: CLIENT_ENCRYPTION, value: 'false'}
-            - {key: NODE_LTS_VERSION, value: 20.19.0}
+            - {key: NODE_LTS_VERSION, value: 22.24.0}
       - func: install dependencies
       - func: run mongodb
       - func: switch source
@@ -1114,7 +1114,7 @@ tasks:
             - {key: AUTH, value: auth}
             - {key: SSL, value: nossl}
             - {key: CLIENT_ENCRYPTION, value: 'false'}
-            - {key: NODE_LTS_VERSION, value: 20.19.0}
+            - {key: NODE_LTS_VERSION, value: 22.24.0}
       - func: install dependencies
       - func: run mongodb
       - func: switch source
@@ -1143,7 +1143,7 @@ tasks:
             - {key: AUTH, value: auth}
             - {key: SSL, value: nossl}
             - {key: CLIENT_ENCRYPTION, value: 'false'}
-            - {key: NODE_LTS_VERSION, value: 20.19.0}
+            - {key: NODE_LTS_VERSION, value: 22.24.0}
       - func: install dependencies
       - func: run mongodb
       - func: switch source
@@ -2386,7 +2386,7 @@ tasks:
       - name: run-lint-checks
         variant: lint
         patch_optional: true
-  - name: run-unit-tests-node-20.19.0
+  - name: run-unit-tests-node-22.24.0
     tags:
       - unit-tests
     commands:
@@ -2394,22 +2394,7 @@ tasks:
         type: setup
         params:
           updates:
-            - {key: NODE_LTS_VERSION, value: 20.19.0}
-      - func: install dependencies
-      - func: run unit tests
-    depends_on:
-      - name: run-lint-checks
-        variant: lint
-        patch_optional: true
-  - name: run-unit-tests-node-22
-    tags:
-      - unit-tests
-    commands:
-      - command: expansions.update
-        type: setup
-        params:
-          updates:
-            - {key: NODE_LTS_VERSION, value: '22'}
+            - {key: NODE_LTS_VERSION, value: 22.24.0}
       - func: install dependencies
       - func: run unit tests
     depends_on:
@@ -2470,7 +2455,7 @@ tasks:
         type: setup
         params:
           updates:
-            - {key: NODE_LTS_VERSION, value: 20.19.0}
+            - {key: NODE_LTS_VERSION, value: 22.24.0}
             - {key: TS_VERSION, value: current}
       - func: install dependencies
       - func: check types
@@ -2487,7 +2472,7 @@ tasks:
         type: setup
         params:
           updates:
-            - {key: NODE_LTS_VERSION, value: 20.19.0}
+            - {key: NODE_LTS_VERSION, value: 22.24.0}
             - {key: TS_VERSION, value: '5.6'}
       - func: install dependencies
       - func: check types
@@ -2504,7 +2489,7 @@ tasks:
         type: setup
         params:
           updates:
-            - {key: NODE_LTS_VERSION, value: 20.19.0}
+            - {key: NODE_LTS_VERSION, value: 22.24.0}
             - {key: TS_VERSION, value: current}
       - func: install dependencies
       - func: compile driver
@@ -2533,7 +2518,7 @@ tasks:
         type: setup
         params:
           updates:
-            - {key: NODE_LTS_VERSION, value: 20.19.0}
+            - {key: NODE_LTS_VERSION, value: 22.24.0}
             - {key: VERSION, value: '5.0'}
             - {key: TOPOLOGY, value: replica_set}
             - {key: CLIENT_ENCRYPTION, value: 'true'}
@@ -2555,7 +2540,7 @@ tasks:
         type: setup
         params:
           updates:
-            - {key: NODE_LTS_VERSION, value: 20.19.0}
+            - {key: NODE_LTS_VERSION, value: 22.24.0}
             - {key: VERSION, value: rapid}
             - {key: TOPOLOGY, value: replica_set}
             - {key: CLIENT_ENCRYPTION, value: 'true'}
@@ -2577,7 +2562,7 @@ tasks:
         type: setup
         params:
           updates:
-            - {key: NODE_LTS_VERSION, value: 20.19.0}
+            - {key: NODE_LTS_VERSION, value: 22.24.0}
             - {key: VERSION, value: latest}
             - {key: TOPOLOGY, value: replica_set}
             - {key: CLIENT_ENCRYPTION, value: 'true'}
@@ -2599,7 +2584,7 @@ tasks:
         type: setup
         params:
           updates:
-            - {key: NODE_LTS_VERSION, value: 20.19.0}
+            - {key: NODE_LTS_VERSION, value: 22.24.0}
             - {key: VERSION, value: '7.0'}
             - {key: TOPOLOGY, value: replica_set}
             - {key: CLIENT_ENCRYPTION, value: 'true'}
@@ -2622,7 +2607,7 @@ tasks:
         type: setup
         params:
           updates:
-            - {key: NODE_LTS_VERSION, value: 20.19.0}
+            - {key: NODE_LTS_VERSION, value: 22.24.0}
             - {key: VERSION, value: latest}
             - {key: TOPOLOGY, value: replica_set}
             - {key: CLIENT_ENCRYPTION, value: 'true'}
@@ -2672,7 +2657,7 @@ tasks:
             - {key: TOPOLOGY, value: server}
             - {key: AUTH, value: noauth}
             - {key: SSL, value: nossl}
-            - {key: NODE_LTS_VERSION, value: 20.19.0}
+            - {key: NODE_LTS_VERSION, value: 22.24.0}
       - func: install dependencies
       - func: run mongodb
       - func: run tests
@@ -2694,7 +2679,7 @@ tasks:
             - {key: TOPOLOGY, value: replica_set}
             - {key: AUTH, value: noauth}
             - {key: SSL, value: nossl}
-            - {key: NODE_LTS_VERSION, value: 20.19.0}
+            - {key: NODE_LTS_VERSION, value: 22.24.0}
       - func: install dependencies
       - func: run mongodb
       - func: run tests
@@ -2716,7 +2701,7 @@ tasks:
             - {key: TOPOLOGY, value: sharded_cluster}
             - {key: AUTH, value: noauth}
             - {key: SSL, value: nossl}
-            - {key: NODE_LTS_VERSION, value: 20.19.0}
+            - {key: NODE_LTS_VERSION, value: 22.24.0}
       - func: install dependencies
       - func: run mongodb
       - func: run tests
@@ -2738,7 +2723,7 @@ tasks:
             - {key: TOPOLOGY, value: server}
             - {key: AUTH, value: noauth}
             - {key: SSL, value: nossl}
-            - {key: NODE_LTS_VERSION, value: 20.19.0}
+            - {key: NODE_LTS_VERSION, value: 22.24.0}
       - func: install dependencies
       - func: run mongodb
       - func: run tests
@@ -2760,7 +2745,7 @@ tasks:
             - {key: TOPOLOGY, value: replica_set}
             - {key: AUTH, value: noauth}
             - {key: SSL, value: nossl}
-            - {key: NODE_LTS_VERSION, value: 20.19.0}
+            - {key: NODE_LTS_VERSION, value: 22.24.0}
       - func: install dependencies
       - func: run mongodb
       - func: run tests
@@ -2782,7 +2767,7 @@ tasks:
             - {key: TOPOLOGY, value: sharded_cluster}
             - {key: AUTH, value: noauth}
             - {key: SSL, value: nossl}
-            - {key: NODE_LTS_VERSION, value: 20.19.0}
+            - {key: NODE_LTS_VERSION, value: 22.24.0}
       - func: install dependencies
       - func: run mongodb
       - func: run tests
@@ -2804,7 +2789,7 @@ tasks:
             - {key: TOPOLOGY, value: server}
             - {key: AUTH, value: noauth}
             - {key: SSL, value: nossl}
-            - {key: NODE_LTS_VERSION, value: 20.19.0}
+            - {key: NODE_LTS_VERSION, value: 22.24.0}
       - func: install dependencies
       - func: run mongodb
       - func: run tests
@@ -2826,7 +2811,7 @@ tasks:
             - {key: TOPOLOGY, value: replica_set}
             - {key: AUTH, value: noauth}
             - {key: SSL, value: nossl}
-            - {key: NODE_LTS_VERSION, value: 20.19.0}
+            - {key: NODE_LTS_VERSION, value: 22.24.0}
       - func: install dependencies
       - func: run mongodb
       - func: run tests
@@ -2848,7 +2833,7 @@ tasks:
             - {key: TOPOLOGY, value: sharded_cluster}
             - {key: AUTH, value: noauth}
             - {key: SSL, value: nossl}
-            - {key: NODE_LTS_VERSION, value: 20.19.0}
+            - {key: NODE_LTS_VERSION, value: 22.24.0}
       - func: install dependencies
       - func: run mongodb
       - func: run tests
@@ -2870,7 +2855,7 @@ tasks:
             - {key: TOPOLOGY, value: server}
             - {key: AUTH, value: noauth}
             - {key: SSL, value: nossl}
-            - {key: NODE_LTS_VERSION, value: 20.19.0}
+            - {key: NODE_LTS_VERSION, value: 22.24.0}
       - func: install dependencies
       - func: run mongodb
       - func: run tests
@@ -2892,7 +2877,7 @@ tasks:
             - {key: TOPOLOGY, value: replica_set}
             - {key: AUTH, value: noauth}
             - {key: SSL, value: nossl}
-            - {key: NODE_LTS_VERSION, value: 20.19.0}
+            - {key: NODE_LTS_VERSION, value: 22.24.0}
       - func: install dependencies
       - func: run mongodb
       - func: run tests
@@ -2914,7 +2899,7 @@ tasks:
             - {key: TOPOLOGY, value: sharded_cluster}
             - {key: AUTH, value: noauth}
             - {key: SSL, value: nossl}
-            - {key: NODE_LTS_VERSION, value: 20.19.0}
+            - {key: NODE_LTS_VERSION, value: 22.24.0}
       - func: install dependencies
       - func: run mongodb
       - func: run tests
@@ -2936,7 +2921,7 @@ tasks:
             - {key: TOPOLOGY, value: server}
             - {key: AUTH, value: noauth}
             - {key: SSL, value: nossl}
-            - {key: NODE_LTS_VERSION, value: 20.19.0}
+            - {key: NODE_LTS_VERSION, value: 22.24.0}
       - func: install dependencies
       - func: run mongodb
       - func: run tests
@@ -2958,7 +2943,7 @@ tasks:
             - {key: TOPOLOGY, value: replica_set}
             - {key: AUTH, value: noauth}
             - {key: SSL, value: nossl}
-            - {key: NODE_LTS_VERSION, value: 20.19.0}
+            - {key: NODE_LTS_VERSION, value: 22.24.0}
       - func: install dependencies
       - func: run mongodb
       - func: run tests
@@ -2980,7 +2965,7 @@ tasks:
             - {key: TOPOLOGY, value: sharded_cluster}
             - {key: AUTH, value: noauth}
             - {key: SSL, value: nossl}
-            - {key: NODE_LTS_VERSION, value: 20.19.0}
+            - {key: NODE_LTS_VERSION, value: 22.24.0}
       - func: install dependencies
       - func: run mongodb
       - func: run tests
@@ -3002,7 +2987,7 @@ tasks:
             - {key: TOPOLOGY, value: server}
             - {key: AUTH, value: noauth}
             - {key: SSL, value: nossl}
-            - {key: NODE_LTS_VERSION, value: 20.19.0}
+            - {key: NODE_LTS_VERSION, value: 22.24.0}
       - func: install dependencies
       - func: run mongodb
       - func: run tests
@@ -3024,7 +3009,7 @@ tasks:
             - {key: TOPOLOGY, value: replica_set}
             - {key: AUTH, value: noauth}
             - {key: SSL, value: nossl}
-            - {key: NODE_LTS_VERSION, value: 20.19.0}
+            - {key: NODE_LTS_VERSION, value: 22.24.0}
       - func: install dependencies
       - func: run mongodb
       - func: run tests
@@ -3046,7 +3031,7 @@ tasks:
             - {key: TOPOLOGY, value: sharded_cluster}
             - {key: AUTH, value: noauth}
             - {key: SSL, value: nossl}
-            - {key: NODE_LTS_VERSION, value: 20.19.0}
+            - {key: NODE_LTS_VERSION, value: 22.24.0}
       - func: install dependencies
       - func: run mongodb
       - func: run tests
@@ -3068,7 +3053,7 @@ tasks:
             - {key: TOPOLOGY, value: server}
             - {key: AUTH, value: noauth}
             - {key: SSL, value: nossl}
-            - {key: NODE_LTS_VERSION, value: 20.19.0}
+            - {key: NODE_LTS_VERSION, value: 22.24.0}
       - func: install dependencies
       - func: run mongodb
       - func: run tests
@@ -3090,7 +3075,7 @@ tasks:
             - {key: TOPOLOGY, value: replica_set}
             - {key: AUTH, value: noauth}
             - {key: SSL, value: nossl}
-            - {key: NODE_LTS_VERSION, value: 20.19.0}
+            - {key: NODE_LTS_VERSION, value: 22.24.0}
       - func: install dependencies
       - func: run mongodb
       - func: run tests
@@ -3112,7 +3097,7 @@ tasks:
             - {key: TOPOLOGY, value: sharded_cluster}
             - {key: AUTH, value: noauth}
             - {key: SSL, value: nossl}
-            - {key: NODE_LTS_VERSION, value: 20.19.0}
+            - {key: NODE_LTS_VERSION, value: 22.24.0}
       - func: install dependencies
       - func: run mongodb
       - func: run tests
@@ -3134,7 +3119,7 @@ tasks:
             - {key: TOPOLOGY, value: server}
             - {key: AUTH, value: noauth}
             - {key: SSL, value: nossl}
-            - {key: NODE_LTS_VERSION, value: 20.19.0}
+            - {key: NODE_LTS_VERSION, value: 22.24.0}
       - func: install dependencies
       - func: run mongodb
       - func: run tests
@@ -3156,7 +3141,7 @@ tasks:
             - {key: TOPOLOGY, value: replica_set}
             - {key: AUTH, value: noauth}
             - {key: SSL, value: nossl}
-            - {key: NODE_LTS_VERSION, value: 20.19.0}
+            - {key: NODE_LTS_VERSION, value: 22.24.0}
       - func: install dependencies
       - func: run mongodb
       - func: run tests
@@ -3178,7 +3163,7 @@ tasks:
             - {key: TOPOLOGY, value: sharded_cluster}
             - {key: AUTH, value: noauth}
             - {key: SSL, value: nossl}
-            - {key: NODE_LTS_VERSION, value: 20.19.0}
+            - {key: NODE_LTS_VERSION, value: 22.24.0}
       - func: install dependencies
       - func: run mongodb
       - func: run tests
@@ -3195,7 +3180,7 @@ tasks:
         type: setup
         params:
           updates:
-            - {key: NODE_LTS_VERSION, value: 20.19.0}
+            - {key: NODE_LTS_VERSION, value: 22.24.0}
             - {key: VERSION, value: rapid}
             - {key: TOPOLOGY, value: server}
       - func: install dependencies
@@ -3214,7 +3199,7 @@ tasks:
         type: setup
         params:
           updates:
-            - {key: NODE_LTS_VERSION, value: 20.19.0}
+            - {key: NODE_LTS_VERSION, value: 22.24.0}
             - {key: VERSION, value: rapid}
             - {key: AUTH, value: auth}
             - {key: ORCHESTRATION_FILE, value: auth-aws.json}
@@ -4242,68 +4227,11 @@ buildvariants:
       - test-bson-latest-driver-7.0.0-server-tests
       - test-bson-latest-driver-7.0.0-replica_set-tests
       - test-bson-latest-driver-7.0.0-sharded_cluster-tests
-  - name: rhel80-large-iron
-    display_name: rhel8 Node20.19.0
+  - name: rhel80-large-jod
+    display_name: rhel8 Node22.24.0
     run_on: rhel80-large
     expansions:
-      NODE_LTS_VERSION: 20.19.0
-      CLIENT_ENCRYPTION: 'true'
-      TEST_CSFLE: 'true'
-    tasks:
-      - test-latest-server
-      - test-latest-replica_set
-      - test-latest-sharded_cluster
-      - test-rapid-server
-      - test-rapid-replica_set
-      - test-rapid-sharded_cluster
-      - test-9.0-server
-      - test-9.0-replica_set
-      - test-9.0-sharded_cluster
-      - test-8.0-server
-      - test-8.0-replica_set
-      - test-8.0-sharded_cluster
-      - test-7.0-server
-      - test-7.0-replica_set
-      - test-7.0-sharded_cluster
-      - test-6.0-server
-      - test-6.0-replica_set
-      - test-6.0-sharded_cluster
-      - test-5.0-server
-      - test-5.0-replica_set
-      - test-5.0-sharded_cluster
-      - test-4.4-server
-      - test-4.4-replica_set
-      - test-4.4-sharded_cluster
-      - test-latest-server-v1-api
-      - test-x509-authentication
-      - test-sfp
-      - test-atlas-connectivity
-      - test-5.0-load-balanced
-      - test-6.0-load-balanced
-      - test-7.0-load-balanced
-      - test-8.0-load-balanced
-      - test-9.0-load-balanced
-      - test-rapid-load-balanced
-      - test-latest-load-balanced
-      - test-auth-kerberos
-      - test-auth-ldap
-      - test-socks5
-      - test-socks5-csfle
-      - test-socks5-tls
-      - test-snappy-compression
-      - test-zstd-compression
-      - test-tls-support-latest
-      - test-tls-support-9.0
-      - test-tls-support-8.0
-      - test-tls-support-7.0
-      - test-tls-support-6.0
-      - test-tls-support-5.0
-      - test-tls-support-4.4
-  - name: rhel80-large-Node22
-    display_name: rhel8 Node22
-    run_on: rhel80-large
-    expansions:
-      NODE_LTS_VERSION: 22
+      NODE_LTS_VERSION: 22.24.0
       CLIENT_ENCRYPTION: 'true'
       TEST_CSFLE: 'true'
     tasks:
@@ -4469,56 +4397,11 @@ buildvariants:
       - test-tls-support-6.0
       - test-tls-support-5.0
       - test-tls-support-4.4
-  - name: windows-2022-latest-large-iron
-    display_name: Windows Node20.19.0
+  - name: windows-2022-latest-large-jod
+    display_name: Windows Node22.24.0
     run_on: windows-2022-latest-large
     expansions:
-      NODE_LTS_VERSION: 20.19.0
-      CLIENT_ENCRYPTION: 'false'
-      TEST_CSFLE: 'false'
-    tasks:
-      - test-latest-server
-      - test-latest-replica_set
-      - test-latest-sharded_cluster
-      - test-rapid-server
-      - test-rapid-replica_set
-      - test-rapid-sharded_cluster
-      - test-9.0-server
-      - test-9.0-replica_set
-      - test-9.0-sharded_cluster
-      - test-8.0-server
-      - test-8.0-replica_set
-      - test-8.0-sharded_cluster
-      - test-7.0-server
-      - test-7.0-replica_set
-      - test-7.0-sharded_cluster
-      - test-6.0-server
-      - test-6.0-replica_set
-      - test-6.0-sharded_cluster
-      - test-5.0-server
-      - test-5.0-replica_set
-      - test-5.0-sharded_cluster
-      - test-4.4-server
-      - test-4.4-replica_set
-      - test-4.4-sharded_cluster
-      - test-latest-server-v1-api
-      - test-sfp
-      - test-socks5
-      - test-socks5-tls
-      - test-snappy-compression
-      - test-zstd-compression
-      - test-tls-support-latest
-      - test-tls-support-9.0
-      - test-tls-support-8.0
-      - test-tls-support-7.0
-      - test-tls-support-6.0
-      - test-tls-support-5.0
-      - test-tls-support-4.4
-  - name: windows-2022-latest-large-Node22
-    display_name: Windows Node22
-    run_on: windows-2022-latest-large
-    expansions:
-      NODE_LTS_VERSION: 22
+      NODE_LTS_VERSION: 22.24.0
       CLIENT_ENCRYPTION: 'false'
       TEST_CSFLE: 'false'
     tasks:
@@ -4648,13 +4531,13 @@ buildvariants:
       - test-tls-support-6.0
       - test-tls-support-5.0
       - test-tls-support-4.4
-  - name: rhel8-node20.19.0-test-csfle-mongocryptd
-    display_name: rhel 8 Node20.19.0 test mongocryptd
+  - name: rhel8-node22.24.0-test-csfle-mongocryptd
+    display_name: rhel 8 Node22.24.0 test mongocryptd
     run_on: rhel80-large
     expansions:
       CLIENT_ENCRYPTION: true
       RUN_WITH_MONGOCRYPTD: true
-      NODE_LTS_VERSION: 20.19.0
+      NODE_LTS_VERSION: 22.24.0
     tasks:
       - test-latest-csfle-mongocryptd
       - test-rapid-csfle-mongocryptd

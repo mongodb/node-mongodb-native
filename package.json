@@ -114,7 +114,7 @@
   },
   "license": "Apache-2.0",
   "engines": {
-    "node": ">=20.19.0"
+    "node": ">=22.24.0"
   },
   "bugs": {
     "url": "https://jira.mongodb.org/projects/NODE/issues/"
