@@ -1150,7 +1150,10 @@ export const DriverStringUtils = {
     const buf = new TextEncoder().encode(str);
     if (buf.length <= limit) return str;
     // stream: true holds back an incomplete trailing multi-byte char instead of emitting U+FFFD
-    return new TextDecoder().decode(buf.subarray(0, limit), { stream: true });
+    // ignoreBOM: true keeps a leading U+FEFF in the string, TextDecoder strips it by default
+    return new TextDecoder('utf-8', { ignoreBOM: true }).decode(buf.subarray(0, limit), {
+      stream: true
+    });
   }
 };
 
