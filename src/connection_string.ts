@@ -28,6 +28,7 @@ import { resolveRuntimeAdapters } from './runtime_adapters';
 import { ServerMonitoringMode } from './sdam/monitor';
 import type { TagSet } from './sdam/server_description';
 import {
+  CaseInsensitiveMap,
   DEFAULT_PK_FACTORY,
   dnsNameToASCII,
   emitWarning,
@@ -207,7 +208,8 @@ function checkTLSOptions(allOptions: CaseInsensitiveMap): void {
   check('tlsInsecure', 'tlsAllowInvalidCertificates');
   check('tlsInsecure', 'tlsAllowInvalidHostnames');
 }
-function getBoolean(name: string, value: unknown): boolean {
+// Move to config.ts
+function getBooleanFromOptions(name: string, value: unknown): boolean {
   if (typeof value === 'boolean') return value;
   switch (value) {
     case 'true':
@@ -247,24 +249,6 @@ function* entriesFromString(value: string): Generator<[string, string]> {
     }
 
     yield [key, value];
-  }
-}
-
-class CaseInsensitiveMap<Value = any> extends Map<string, Value> {
-  constructor(entries: Array<[string, any]> = []) {
-    super(entries.map(([k, v]) => [k.toLowerCase(), v]));
-  }
-  override has(k: string) {
-    return super.has(k.toLowerCase());
-  }
-  override get(k: string) {
-    return super.get(k.toLowerCase());
-  }
-  override set(k: string, v: any) {
-    return super.set(k.toLowerCase(), v);
-  }
-  override delete(k: string): boolean {
-    return super.delete(k.toLowerCase());
   }
 }
 
@@ -421,7 +405,7 @@ export function parseOptions(
   if (allProvidedOptions.has('tls') || allProvidedOptions.has('ssl')) {
     const tlsAndSslOpts = (allProvidedOptions.get('tls') || [])
       .concat(allProvidedOptions.get('ssl') || [])
-      .map(getBoolean.bind(null, 'tls/ssl'));
+      .map(getBooleanFromOptions.bind(null, 'tls/ssl'));
     if (new Set(tlsAndSslOpts).size !== 1) {
       throw new MongoParseError('All values of tls/ssl must be the same.');
     }
@@ -448,7 +432,7 @@ export function parseOptions(
   }
 
   // Gathers keys per layer
-  const valuesOf = (key: string): SourceValues => ({
+  const valuesOf = (key: string): ProvidedOptionValues => ({
     default: DEFAULT_OPTIONS.has(key) ? [DEFAULT_OPTIONS.get(key)] : undefined,
     uri: urlOptions.get(key),
     code: objectOptions.has(key) ? [objectOptions.get(key)] : undefined
@@ -741,7 +725,7 @@ function setOption(
 
   switch (type) {
     case 'boolean':
-      mongoOptions[name] = getBoolean(name, values[0]);
+      mongoOptions[name] = getBooleanFromOptions(name, values[0]);
       break;
     case 'int':
       mongoOptions[name] = getIntFromOptions(name, values[0]);
@@ -779,7 +763,7 @@ function setOption(
 }
 
 /** Lays `parts` over `existing`. */
-function mergeSettingParts(existing: object | undefined, parts: object | undefined): object {
+function mergeObject(existing: object | undefined, parts: object | undefined): object {
   const merged: Record<string, unknown> = { ...existing };
   for (const [key, value] of Object.entries(parts ?? {})) {
     if (value !== undefined) merged[key] = value;
@@ -787,8 +771,9 @@ function mergeSettingParts(existing: object | undefined, parts: object | undefin
   return merged;
 }
 
+// Move to options.ts
 /** The values given for one option by each source. */
-interface SourceValues {
+interface ProvidedOptionValues {
   default: unknown[] | undefined;
   uri: unknown[] | undefined;
   code: unknown[] | undefined;
@@ -798,7 +783,7 @@ interface SourceValues {
  * Sets every property that only one option can set (e.g: `appName`, `maxPoolSize`).
  * The programmatic value is preferred, then the connection string value, then the default.
  */
-function setUnsharedProperties(mongoOptions: any, valuesOf: (key: string) => SourceValues) {
+function setUnsharedProperties(mongoOptions: any, valuesOf: (key: string) => ProvidedOptionValues) {
   for (const [key, descriptor] of Object.entries(OPTIONS)) {
     if (descriptor.ignored) continue;
     // Skips unpure properties (those which have targets)
@@ -828,7 +813,7 @@ function setUnsharedProperties(mongoOptions: any, valuesOf: (key: string) => Sou
  * order. The results are then merged: the programmatic one is preferred, then the connection
  * string one, then the default. An option name therefore never decides which source wins.
  */
-function setSharedProperties(mongoOptions: any, valuesOf: (key: string) => SourceValues) {
+function setSharedProperties(mongoOptions: any, valuesOf: (key: string) => ProvidedOptionValues) {
   for (const [property, options] of SHARED_PROPERTIES) {
     const resolvedBySource = [];
 
@@ -844,7 +829,7 @@ function setSharedProperties(mongoOptions: any, valuesOf: (key: string) => Sourc
     if (resolvedBySource.length === 0) continue;
 
     mongoOptions[property] = PROCEDURALLY_CONSTRUCTED_SETTINGS.has(property)
-      ? resolvedBySource.reduce(mergeSettingParts)
+      ? resolvedBySource.reduce(mergeObject)
       : resolvedBySource[resolvedBySource.length - 1];
   }
 }
@@ -909,6 +894,24 @@ const PROCEDURALLY_CONSTRUCTED_SETTING_BUILDERS = {
   }
 };
 
+/* OPTIONS
+ *
+ * How it works:
+ * The OPTIONS object is a mindedly-ordered list of options supplied by the URL, code, or internal logic.
+ * OPTIONS are set depending on the defined type, but can also have custom setter logic in the form of a transformer,
+ * which can share state. This transformer is called every time a supplied key is encountered, meaning that if the
+ * same property is supplied in both the URL and the code, the transformer is called twice. The last transformer to be
+ * called is the determined value. OPTION construction happens in 3 phases: once for defaults, again for URI values, and
+ * one more time for code values. This ensures values set in-code are favoured above all else.
+ *
+ * An OPTION can also 'target' another option. So keep in mind, if multiple properties target the same member, and those
+ * properties are set, that means the resolved value for the target is the *last value encountered*.
+ *
+ * Finally, when the targeted option of multiple targeters resolves to an object, a merge occurs, wherein subproperties
+ * of the incoming value overwrite subproperties on the target. (one level deep). This ensures that sunproperties set 
+ * by a url, but not in code, are not lost.
+ *
+ */
 export const OPTIONS = {
   enableOverloadRetargeting: {
     default: false,
@@ -964,7 +967,7 @@ export const OPTIONS = {
         if (typeof optionValue === 'string') {
           for (const [key, value] of entriesFromString(optionValue)) {
             try {
-              mechanismProperties[key] = getBoolean(key, value);
+              mechanismProperties[key] = getBooleanFromOptions(key, value);
             } catch {
               mechanismProperties[key] = value;
             }
@@ -1090,7 +1093,7 @@ export const OPTIONS = {
       const wc = WriteConcern.fromOptions({
         writeConcern: {
           ...options.writeConcern,
-          fsync: getBoolean(name, value)
+          fsync: getBooleanFromOptions(name, value)
         }
       });
       if (!wc) throw new MongoParseError(`Unable to make a writeConcern from fsync=${value}`);
@@ -1111,7 +1114,7 @@ export const OPTIONS = {
       const wc = WriteConcern.fromOptions({
         writeConcern: {
           ...options.writeConcern,
-          journal: getBoolean(name, value)
+          journal: getBooleanFromOptions(name, value)
         }
       });
       if (!wc) throw new MongoParseError(`Unable to make a writeConcern from journal=${value}`);
@@ -1124,7 +1127,7 @@ export const OPTIONS = {
       const wc = WriteConcern.fromOptions({
         writeConcern: {
           ...options.writeConcern,
-          journal: getBoolean(name, value)
+          journal: getBooleanFromOptions(name, value)
         }
       });
       if (!wc) throw new MongoParseError(`Unable to make a writeConcern from journal=${value}`);
@@ -1401,14 +1404,14 @@ export const OPTIONS = {
     target: 'rejectUnauthorized',
     transform({ name, values: [value] }) {
       // allowInvalidCertificates is the inverse of rejectUnauthorized
-      return !getBoolean(name, value);
+      return !getBooleanFromOptions(name, value);
     }
   },
   tlsAllowInvalidHostnames: {
     target: 'checkServerIdentity',
     transform({ name, values: [value] }) {
       // tlsAllowInvalidHostnames means setting the checkServerIdentity function to a noop
-      return getBoolean(name, value) ? () => undefined : undefined;
+      return getBooleanFromOptions(name, value) ? () => undefined : undefined;
     }
   },
   tlsCAFile: {
@@ -1426,7 +1429,7 @@ export const OPTIONS = {
   },
   tlsInsecure: {
     transform({ name, options, values: [value] }) {
-      const tlsInsecure = getBoolean(name, value);
+      const tlsInsecure = getBooleanFromOptions(name, value);
       if (tlsInsecure) {
         options.checkServerIdentity = () => undefined;
         options.rejectUnauthorized = false;
