@@ -4,7 +4,7 @@ import * as process from 'process';
 import { URLSearchParams } from 'url';
 
 import type { Document } from './bson';
-import { MongoCredentials } from './cmap/auth/mongo_credentials';
+import { MongoCredentials, type MongoCredentialsOptions } from './cmap/auth/mongo_credentials';
 import { AUTH_MECHS_AUTH_SRC_EXTERNAL, AuthMechanism } from './cmap/auth/providers';
 import { Compressor, type CompressorName } from './cmap/wire_protocol/compression';
 import { Encrypter } from './encrypter';
@@ -19,7 +19,11 @@ import {
 } from './mongo_client';
 import { MongoLoggableComponent, MongoLogger, SeverityLevel } from './mongo_logger';
 import { ReadConcern, type ReadConcernLevel } from './read_concern';
-import { ReadPreference, type ReadPreferenceMode } from './read_preference';
+import {
+  ReadPreference,
+  type ReadPreferenceMode,
+  type ReadPreferenceOptions
+} from './read_preference';
 import { resolveRuntimeAdapters } from './runtime_adapters';
 import { ServerMonitoringMode } from './sdam/monitor';
 import type { TagSet } from './sdam/server_description';
@@ -35,7 +39,7 @@ import {
   squashError,
   verifySrvHost
 } from './utils';
-import { type W, WriteConcern } from './write_concern';
+import { type W, WriteConcern, type WriteConcernSettings } from './write_concern';
 
 const VALID_TXT_RECORDS = ['authSource', 'replicaSet', 'loadBalanced'];
 
@@ -436,24 +440,26 @@ export function parseOptions(
 
   // Option parsing and setting
 
-  for (const [key, descriptor] of Object.entries(OPTIONS)) {
-    const values = allProvidedOptions.get(key);
-    if (!values || values.length === 0) {
-      if (DEFAULT_OPTIONS.has(key)) {
-        setOption(mongoOptions, key, descriptor, [DEFAULT_OPTIONS.get(key)]);
-      }
-    } else {
-      const { deprecated, ignored } = descriptor;
-      if (deprecated) {
-        const deprecatedMsg = typeof deprecated === 'string' ? `: ${deprecated}` : '';
-        emitWarning(`${key} is a deprecated option${deprecatedMsg}`);
-      }
-
-      if (ignored) continue;
-
-      setOption(mongoOptions, key, descriptor, values);
+  for (const [key, { deprecated }] of Object.entries(OPTIONS)) {
+    if (deprecated && allProvidedOptions.has(key)) {
+      const deprecatedMsg = typeof deprecated === 'string' ? `: ${deprecated}` : '';
+      emitWarning(`${key} is a deprecated option${deprecatedMsg}`);
     }
   }
+
+  // Gathers keys per layer
+  const valuesOf = (key: string): SourceValues => ({
+    default: DEFAULT_OPTIONS.has(key) ? [DEFAULT_OPTIONS.get(key)] : undefined,
+    uri: urlOptions.get(key),
+    code: objectOptions.has(key) ? [objectOptions.get(key)] : undefined
+  });
+
+  // Properties without a 'target'
+  setUnsharedProperties(mongoOptions, valuesOf);
+  // Properties with a 'target'
+  setSharedProperties(mongoOptions, valuesOf);
+  // Properties with a 'target' which procedurally build objects
+  buildProcedurallyConstructedSettings(mongoOptions);
 
   if (mongoOptions.credentials) {
     const isGssapi = mongoOptions.credentials.mechanism === AuthMechanism.MONGODB_GSSAPI;
@@ -772,6 +778,86 @@ function setOption(
   }
 }
 
+/** Lays `parts` over `existing`. */
+function mergeSettingParts(existing: object | undefined, parts: object | undefined): object {
+  const merged: Record<string, unknown> = { ...existing };
+  for (const [key, value] of Object.entries(parts ?? {})) {
+    if (value !== undefined) merged[key] = value;
+  }
+  return merged;
+}
+
+/** The values given for one option by each source. */
+interface SourceValues {
+  default: unknown[] | undefined;
+  uri: unknown[] | undefined;
+  code: unknown[] | undefined;
+}
+
+/**
+ * Sets every property that only one option can set (e.g: `appName`, `maxPoolSize`).
+ * The programmatic value is preferred, then the connection string value, then the default.
+ */
+function setUnsharedProperties(mongoOptions: any, valuesOf: (key: string) => SourceValues) {
+  for (const [key, descriptor] of Object.entries(OPTIONS)) {
+    if (descriptor.ignored) continue;
+    // Skips unpure properties (those which have targets)
+    if (SHARED_PROPERTIES.has(descriptor.target ?? key)) continue;
+
+    const values = valuesOf(key);
+
+    if (descriptor.transform == null) {
+      // The value is stored as given, so only the preferred source needs to be set
+      const preferred = values.code ?? values.uri ?? values.default;
+      if (preferred) setOption(mongoOptions, key, descriptor, preferred);
+      continue;
+    }
+
+    // If the property is defined by multiple sources, prefer code, uri, then defaults
+    for (const sourceValues of [values.default, values.uri, values.code]) {
+      if (sourceValues) setOption(mongoOptions, key, descriptor, sourceValues);
+    }
+  }
+}
+
+/**
+ * Sets every property that several options can set (e.g: `writeConcern`, set by `w`, `journal`,
+ * `wtimeoutMS` and `writeConcern`).
+ *
+ * Each source is resolved on its own, by applying the options that set the property in `OPTIONS`
+ * order. The results are then merged: the programmatic one is preferred, then the connection
+ * string one, then the default. An option name therefore never decides which source wins.
+ */
+function setSharedProperties(mongoOptions: any, valuesOf: (key: string) => SourceValues) {
+  for (const [property, options] of SHARED_PROPERTIES) {
+    const resolvedBySource = [];
+
+    for (const source of ['default', 'uri', 'code'] as const) {
+      const resolved = Object.create(null);
+      for (const [key, descriptor] of options) {
+        const values = valuesOf(key)[source];
+        if (values) setOption(resolved, key, descriptor, values);
+      }
+      if (property in resolved) resolvedBySource.push(resolved[property]);
+    }
+
+    if (resolvedBySource.length === 0) continue;
+
+    mongoOptions[property] = PROCEDURALLY_CONSTRUCTED_SETTINGS.has(property)
+      ? resolvedBySource.reduce(mergeSettingParts)
+      : resolvedBySource[resolvedBySource.length - 1];
+  }
+}
+
+/** Replaces the parts of each procedurally constructed setting with the setting they describe. */
+function buildProcedurallyConstructedSettings(mongoOptions: any) {
+  for (const [setting, build] of Object.entries(PROCEDURALLY_CONSTRUCTED_SETTING_BUILDERS)) {
+    if (mongoOptions[setting] != null) {
+      mongoOptions[setting] = build(mongoOptions[setting]);
+    }
+  }
+}
+
 interface OptionDescriptor {
   target?: string;
   type?: 'boolean' | 'int' | 'uint' | 'record' | 'string' | 'any';
@@ -788,6 +874,41 @@ interface OptionDescriptor {
   transform?: (args: { name: string; options: MongoOptions; values: unknown[] }) => unknown;
 }
 
+/**
+ * How each procedurally constructed setting is built, once the parts given by every source have
+ * been merged. A procedurally constructed setting with no entry here (e.g: `driverInfo`) is used
+ * as the plain object of its parts.
+ */
+const PROCEDURALLY_CONSTRUCTED_SETTING_BUILDERS = {
+  credentials(parts: Partial<MongoCredentialsOptions>) {
+    const { mechanism } = parts;
+    // some mechanisms have '$external' as the Auth Source
+    const isExternal =
+      mechanism === AuthMechanism.MONGODB_PLAIN ||
+      (mechanism != null && AUTH_MECHS_AUTH_SRC_EXTERNAL.has(mechanism));
+
+    let password = parts.password;
+    if (mechanism === AuthMechanism.MONGODB_X509 && password === '') {
+      password = undefined;
+    }
+    return MongoCredentials.merge(undefined, {
+      ...parts,
+      source: parts.source ?? (isExternal ? '$external' : undefined),
+      password
+    });
+  },
+  readConcern(parts: { level?: ReadConcernLevel }) {
+    return ReadConcern.fromOptions(parts);
+  },
+  readPreference(parts: ReadPreferenceOptions & { mode: ReadPreferenceMode; tags?: TagSet[] }) {
+    const { mode, tags, ...options } = parts;
+    return new ReadPreference(mode, tags, options);
+  },
+  writeConcern(parts: WriteConcernSettings) {
+    return new WriteConcern(parts.w, parts.wtimeoutMS, parts.journal);
+  }
+};
+
 export const OPTIONS = {
   enableOverloadRetargeting: {
     default: false,
@@ -798,21 +919,22 @@ export const OPTIONS = {
   },
   auth: {
     target: 'credentials',
-    transform({ name, options, values: [value] }): MongoCredentials {
+    transform({ name, options, values: [value] }) {
       if (!isRecord(value, ['username', 'password'] as const)) {
         throw new MongoParseError(
           `${name} must be an object with 'username' and 'password' properties`
         );
       }
-      return MongoCredentials.merge(options.credentials, {
+      return {
+        ...options.credentials,
         username: value.username,
         password: value.password
-      });
+      };
     }
   },
   authMechanism: {
     target: 'credentials',
-    transform({ options, values: [value] }): MongoCredentials {
+    transform({ options, values: [value] }) {
       const mechanisms = Object.values(AuthMechanism);
       let mechanism: AuthMechanism | undefined;
       try {
@@ -824,24 +946,7 @@ export const OPTIONS = {
       if (!mechanism) {
         throw new MongoParseError(`authMechanism must be one of ${mechanisms}`);
       }
-      let source = options.credentials?.source;
-      if (
-        mechanism === AuthMechanism.MONGODB_PLAIN ||
-        AUTH_MECHS_AUTH_SRC_EXTERNAL.has(mechanism)
-      ) {
-        // some mechanisms have '$external' as the Auth Source
-        source = '$external';
-      }
-
-      let password = options.credentials?.password;
-      if (mechanism === AuthMechanism.MONGODB_X509 && password === '') {
-        password = undefined;
-      }
-      return MongoCredentials.merge(options.credentials, {
-        mechanism,
-        source,
-        password
-      });
+      return { ...options.credentials, mechanism };
     }
   },
   // Note that if the authMechanismProperties contain a TOKEN_RESOURCE that has a
@@ -849,7 +954,7 @@ export const OPTIONS = {
   // connection string.
   authMechanismProperties: {
     target: 'credentials',
-    transform({ options, values }): MongoCredentials {
+    transform({ options, values }) {
       // We can have a combination of options passed in the URI and options passed
       // as an object to the MongoClient. So we must transform the string options
       // as well as merge them together with a potentially provided object.
@@ -871,16 +976,14 @@ export const OPTIONS = {
           mechanismProperties = { ...optionValue };
         }
       }
-      return MongoCredentials.merge(options.credentials, {
-        mechanismProperties
-      });
+      return { ...options.credentials, mechanismProperties };
     }
   },
   authSource: {
     target: 'credentials',
-    transform({ options, values: [value] }): MongoCredentials {
+    transform({ options, values: [value] }) {
       const source = String(value);
-      return MongoCredentials.merge(options.credentials, { source });
+      return { ...options.credentials, source };
     }
   },
   autoEncryption: {
@@ -1062,13 +1165,7 @@ export const OPTIONS = {
     target: 'readPreference',
     transform({ name, options, values: [value] }) {
       const maxStalenessSeconds = getUIntFromOptions(name, value);
-      if (options.readPreference) {
-        return ReadPreference.fromOptions({
-          readPreference: { ...options.readPreference, maxStalenessSeconds }
-        });
-      } else {
-        return new ReadPreference('secondary', undefined, { maxStalenessSeconds });
-      }
+      return { ...options.readPreference, maxStalenessSeconds };
     }
   },
   minInternalBufferSize: {
@@ -1188,7 +1285,7 @@ export const OPTIONS = {
       options
     }: {
       values: Array<string | Record<string, string>[]>;
-      options: MongoClientOptions;
+      options: MongoOptions;
     }) {
       const tags: Array<string | Record<string, string>> = Array.isArray(values[0])
         ? values[0]
@@ -1208,10 +1305,7 @@ export const OPTIONS = {
         }
         readPreferenceTags.push(readPreferenceTag);
       }
-      return ReadPreference.fromOptions({
-        readPreference: options.readPreference,
-        readPreferenceTags
-      });
+      return { ...options.readPreference, tags: readPreferenceTags };
     }
   },
   replicaSet: {
@@ -1486,6 +1580,34 @@ export const OPTIONS = {
   // Legacy options from v3 era
   __skipPingOnConnect: { type: 'boolean' }
 } as Record<keyof MongoClientOptions, OptionDescriptor>;
+
+/**
+ * The properties that more than one option can set, each with the options that set it, in `OPTIONS`
+ * order (e.g: `driverInfo` with the `driverInfo` and `name` options).
+ */
+const SHARED_PROPERTIES = new Map<string, [string, OptionDescriptor][]>();
+for (const [key, descriptor] of Object.entries(OPTIONS)) {
+  if (descriptor.target != null && descriptor.target !== key) {
+    SHARED_PROPERTIES.set(descriptor.target, []);
+  }
+}
+for (const [key, descriptor] of Object.entries(OPTIONS)) {
+  SHARED_PROPERTIES.get(descriptor.target ?? key)?.push([key, descriptor]);
+}
+
+/**
+ * The shared properties that are made of parts, each part set by a different option (e.g: `w`,
+ * `journal` and `writeConcern` each set a part of the write concern).
+ *
+ * A shared property is made of parts unless the option of the same name stores a single value
+ * (e.g: `tls` is a boolean, so `ssl` and `tls` set the whole of it).
+ */
+const PROCEDURALLY_CONSTRUCTED_SETTINGS = new Set(
+  [...SHARED_PROPERTIES.keys()].filter(property => {
+    const type = (OPTIONS as Record<string, OptionDescriptor | undefined>)[property]?.type;
+    return type == null || type === 'record';
+  })
+);
 
 export const DEFAULT_OPTIONS = new CaseInsensitiveMap(
   Object.entries(OPTIONS)
