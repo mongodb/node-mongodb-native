@@ -405,7 +405,7 @@ function doWrite(
   }
 
   const inputBuf =
-    typeof chunk === 'string' ? ByteUtils.fromUTF8(chunk) : ByteUtils.toLocalBufferType(chunk);
+    typeof chunk === 'string' ? ByteUtils.toUTF8(chunk) : ByteUtils.toLocalBufferType(chunk);
 
   stream.length += inputBuf.length;
 
