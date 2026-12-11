@@ -2971,6 +2971,46 @@ describe('ChangeStream resumability', function () {
       });
     });
 
+    context('when the server interrupts an in-flight getMore', function () {
+      it('emits an error', { requires: { topology: '!single' } }, async function () {
+        changeStream = collection.watch([], { maxAwaitTimeMS: 5000 });
+        const getMoreStarted = new Promise(resolve =>
+          client.on('commandStarted', e => e.commandName === 'getMore' && resolve(e))
+        );
+
+        // Listen for the first error emitted by the driver's change stream
+        const firstError = async (stream: ChangeStream) => {
+          const [error] = await once(stream, 'error');
+          return error;
+        };
+        const firstErrorPromise = firstError(changeStream);
+
+        // Attach a no-op change listener to start the change stream
+        changeStream.on('change', () => null);
+
+        // Wait until first getMore command has been sent by the driver
+        // and give the server time to act on it
+        await getMoreStarted;
+        await sleep(100);
+
+        // Kill the cursor via a second client to simulate an in-flight getMore being interrupted
+        await utilClient
+          .db(collection.dbName)
+          .command({ killCursors: collection.collectionName, cursors: [changeStream.cursor.id] });
+
+        // Wait 2s for the driver to emit the error event after the cursor is killed
+        const timeout = (async () => {
+          await sleep(2000);
+          return null;
+        })();
+
+        // Expect to have received an error from the driver for the interrupted getMore,
+        // give up after 2 seconds
+        const error = await Promise.race([firstErrorPromise, timeout]);
+        expect(error).to.be.instanceOf(MongoServerError).with.property('code', 237);
+      });
+    });
+
     context('when the error occurred on the aggregate', function () {
       it('does not resume', { requires: { topology: '!single' } }, async function () {
         changeStream = collection.watch([]);
