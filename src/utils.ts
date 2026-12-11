@@ -1539,3 +1539,22 @@ export async function abortable<T>(
     abortListener?.[kDispose]();
   }
 }
+
+/** @internal */
+export class CaseInsensitiveMap<Value = any> extends Map<string, Value> {
+  constructor(entries: Array<[string, any]> = []) {
+    super(entries.map(([k, v]) => [k.toLowerCase(), v]));
+  }
+  override has(k: string) {
+    return super.has(k.toLowerCase());
+  }
+  override get(k: string) {
+    return super.get(k.toLowerCase());
+  }
+  override set(k: string, v: any) {
+    return super.set(k.toLowerCase(), v);
+  }
+  override delete(k: string): boolean {
+    return super.delete(k.toLowerCase());
+  }
+}
