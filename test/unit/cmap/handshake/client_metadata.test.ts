@@ -441,6 +441,17 @@ describe('client metadata module', () => {
             name: 'aws.lambda',
             memory_mb: new Int32(3)
           }
+        },
+        {
+          context: 'AWS_LAMBDA_FUNCTION_MEMORY_SIZE is an integer in exponent notation',
+          env: [
+            ['AWS_EXECUTION_ENV', 'AWS_Lambda_non_empty_string'],
+            ['AWS_LAMBDA_FUNCTION_MEMORY_SIZE', '1e3']
+          ],
+          outcome: {
+            name: 'aws.lambda',
+            memory_mb: new Int32(1000)
+          }
         }
       ],
       azure: [
@@ -472,6 +483,17 @@ describe('client metadata module', () => {
           }
         },
         {
+          context: 'FUNCTION_MEMORY_MB is an integer in exponent notation',
+          env: [
+            ['FUNCTION_NAME', 'non-empty'],
+            ['FUNCTION_MEMORY_MB', '1e3']
+          ],
+          outcome: {
+            name: 'gcp.func',
+            memory_mb: new Int32(1000)
+          }
+        },
+        {
           context: 'FUNCTION_REGION provided',
           env: [
             ['FUNCTION_NAME', 'non-empty'],
@@ -491,6 +513,17 @@ describe('client metadata module', () => {
           outcome: {
             name: 'gcp.func',
             timeout_sec: new Int32(12345)
+          }
+        },
+        {
+          context: 'FUNCTION_TIMEOUT_SEC is an integer in exponent notation',
+          env: [
+            ['FUNCTION_NAME', 'non-empty'],
+            ['FUNCTION_TIMEOUT_SEC', '1e2']
+          ],
+          outcome: {
+            name: 'gcp.func',
+            timeout_sec: new Int32(100)
           }
         }
       ],
