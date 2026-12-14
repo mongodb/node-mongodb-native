@@ -60,6 +60,7 @@ import {
 } from './operations/find_and_modify';
 import {
   CreateIndexesOperation,
+  type CreateIndexesOptions,
   type CreateIndexOptions,
   type DropIndexesOptions,
   DropIndexOperation,
@@ -615,7 +616,13 @@ export class Collection<TSchema extends Document = Document> {
   /**
    * Creates an index on the collection.
    *
+   * Options for the index itself are given in `indexOptions`, and options for the
+   * `createIndexes` command are given separately in `commandOptions`. Unknown fields in
+   * `indexOptions` are sent to the server, which validates them.
+   *
    * @param indexSpec - The field name or index specification to create an index for
+   * @param indexOptions - Optional settings for the index
+   * @param commandOptions - Optional settings for the `createIndexes` command
    *
    * @example
    * ```ts
@@ -639,25 +646,6 @@ export class Collection<TSchema extends Document = Document> {
    * await collection.createIndex(['j', ['k', -1], { l: '2d' }])
    * ```
    */
-  createIndex(indexSpec: IndexSpecification): Promise<string>;
-
-  /**
-   * Creates an index on the collection.
-   *
-   * Options for the index itself are given in `indexOptions`, and options for the
-   * `createIndexes` command are given separately in `commandOptions`. Unknown fields in
-   * `indexOptions` are sent to the server, which validates them.
-   *
-   * @param keys - The field name or index specification to create an index for
-   * @param indexOptions - Settings for the index, or `undefined` if there are none
-   * @param commandOptions - Settings for the `createIndexes` command, or `undefined` if there are none
-   */
-  createIndex(
-    keys: IndexSpecification,
-    indexOptions: IndexOptions | undefined,
-    commandOptions: CreateIndexOptions | undefined
-  ): Promise<string>;
-
   async createIndex(
     indexSpec: IndexSpecification,
     indexOptions?: IndexOptions,
@@ -706,7 +694,7 @@ export class Collection<TSchema extends Document = Document> {
    */
   async createIndexes(
     indexSpecs: IndexDescription[],
-    commandOptions?: CreateIndexOptions
+    commandOptions?: CreateIndexesOptions
   ): Promise<string[]> {
     return await executeOperation(
       this.client,

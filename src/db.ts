@@ -444,30 +444,15 @@ export class Db {
   /**
    * Creates an index on the db and collection.
    *
-   * @param name - Name of the collection to create the index on.
-   * @param indexSpec - Specify the field to index, or an index specification
-   */
-  createIndex(name: string, indexSpec: IndexSpecification): Promise<string>;
-
-  /**
-   * Creates an index on the db and collection.
-   *
    * Options for the index itself are given in `indexOptions`, and options for the
    * `createIndexes` command are given separately in `commandOptions`. Unknown fields in
    * `indexOptions` are sent to the server, which validates them.
    *
    * @param name - Name of the collection to create the index on.
    * @param indexSpec - Specify the field to index, or an index specification
-   * @param indexOptions - Settings for the index, or `undefined` if there are none
-   * @param commandOptions - Settings for the `createIndexes` command, or `undefined` if there are none
+   * @param indexOptions - Optional settings for the index
+   * @param commandOptions - Optional settings for the `createIndexes` command
    */
-  createIndex(
-    name: string,
-    indexSpec: IndexSpecification,
-    indexOptions: IndexOptions | undefined,
-    commandOptions: CreateIndexOptions | undefined
-  ): Promise<string>;
-
   async createIndex(
     name: string,
     indexSpec: IndexSpecification,

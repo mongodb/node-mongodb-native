@@ -93,18 +93,20 @@ declare const listed: IndexDescriptionInfo;
 expectNotDeprecated(listed.unique);
 expectNotDeprecated(listed.default_language);
 
-// `createIndex` only has the single parameter and the three parameter overloads.
+// `createIndex` takes the index options and the command options as separate, optional parameters.
 declare const collection: Collection;
 expectNotDeprecated(collection.createIndex({ a: 1 }));
-expectNotDeprecated(collection.createIndex({ a: 1 }, undefined, undefined));
+expectNotDeprecated(collection.createIndex({ a: 1 }, { unique: true }));
+expectNotDeprecated(collection.createIndex({ a: 1 }, undefined, { commitQuorum: 2 }));
 expectNotDeprecated(collection.createIndex({ a: 1 }, { unique: true }, { commitQuorum: 2 }));
-expectError(collection.createIndex({ a: 1 }, {}));
-expectError(collection.createIndex({ a: 1 }, { unique: true }));
-expectError(collection.createIndex({ a: 1 }, undefined));
+expectNotDeprecated(collection.createIndex({ a: 1 }, undefined, undefined));
+// index options do not belong in the command options
+expectError(collection.createIndex({ a: 1 }, { unique: true }, { unique: true }));
 
-// `Db.createIndex` has the same two overloads.
+// `Db.createIndex` takes the same parameters, after the collection name.
 declare const db: Db;
 expectNotDeprecated(db.createIndex('c', { a: 1 }));
+expectNotDeprecated(db.createIndex('c', { a: 1 }, { unique: true }));
+expectNotDeprecated(db.createIndex('c', { a: 1 }, undefined, { commitQuorum: 2 }));
 expectNotDeprecated(db.createIndex('c', { a: 1 }, { unique: true }, { commitQuorum: 2 }));
-expectError(db.createIndex('c', { a: 1 }, {}));
-expectError(db.createIndex('c', { a: 1 }, { unique: true }));
+expectError(db.createIndex('c', { a: 1 }, { unique: true }, { unique: true }));

@@ -233,6 +233,37 @@ describe('Collection', function () {
         expect(command).to.have.property('commitQuorum', 2);
         expect(command).to.not.have.property('unique');
       });
+
+      it('accepts undefined index options', async () => {
+        const command = await captureCreateIndexes(collection =>
+          collection.createIndex({ a: 1 }, undefined, { commitQuorum: 2 })
+        );
+
+        expect(command).to.have.property('commitQuorum', 2);
+        expect(command.indexes[0]).to.not.have.property('commitQuorum');
+        expect(command.indexes[0]).to.have.property('name', 'a_1');
+      });
+    });
+
+    context('when only index options are supplied', () => {
+      it('sends them as index options and sets no command options', async () => {
+        const command = await captureCreateIndexes(collection =>
+          collection.createIndex({ a: 1 }, { unique: true, finestIndexedLevel: 15 })
+        );
+
+        expect(command.indexes[0]).to.include({ unique: true, finestIndexedLevel: 15 });
+        expect(command).to.not.have.property('unique');
+        expect(command).to.not.have.property('commitQuorum');
+      });
+    });
+
+    context('when no options are supplied', () => {
+      it('creates the index with a generated name', async () => {
+        const command = await captureCreateIndexes(collection => collection.createIndex({ a: 1 }));
+
+        expect(command.indexes).to.have.lengthOf(1);
+        expect(command.indexes[0]).to.have.property('name', 'a_1');
+      });
     });
   });
 

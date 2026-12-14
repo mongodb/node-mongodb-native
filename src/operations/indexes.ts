@@ -293,24 +293,6 @@ const INDEX_OPTION_RENAMES = new Map([
 ]);
 
 /**
- * Receives an index description and returns a modified index description which has mapped the
- * options in {@link INDEX_OPTION_RENAMES} to the field names the `createIndexes` command expects.
- *
- * All options are retained and passed through to the server for validation.
- */
-function resolveIndexDescription(
-  description: IndexDescription
-): Omit<ResolvedIndexDescription, 'key'> {
-  const providedOptions = Object.entries(description).filter(
-    ([optionName]) => optionName !== 'key'
-  );
-
-  return Object.fromEntries(
-    providedOptions.map(([name, value]) => [INDEX_OPTION_RENAMES.get(name) ?? name, value])
-  );
-}
-
-/**
  * @public
  * The index information returned by the listIndexes command. https://www.mongodb.com/docs/manual/reference/command/listIndexes/#mongodb-dbcommand-dbcmd.listIndexes
  */
@@ -357,14 +339,20 @@ export class CreateIndexesOperation extends CommandOperation<string[]> {
     this.options.collation = undefined;
     this.collectionName = collectionName;
     this.indexes = indexes.map((userIndex: IndexDescription): ResolvedIndexDescription => {
-      // Ensure the key is a Map to preserve index key ordering
-      const key =
-        userIndex.key instanceof Map ? userIndex.key : new Map(Object.entries(userIndex.key));
+      // `key` is rebuilt below as a Map to preserve index key ordering, so it is not an option
+      const { key: userKey, ...indexOptions } = userIndex;
+      const key = userKey instanceof Map ? userKey : new Map(Object.entries(userKey));
       const name = userIndex.name ?? Array.from(key).flat().join('_');
 
-      const validIndexOptions = resolveIndexDescription(userIndex);
+      // All other options are passed through to the server, which validates them
+      const resolvedOptions = Object.fromEntries(
+        Object.entries(indexOptions).map(([optionName, value]) => [
+          INDEX_OPTION_RENAMES.get(optionName) ?? optionName,
+          value
+        ])
+      );
       return {
-        ...validIndexOptions,
+        ...resolvedOptions,
         name,
         key
       };
