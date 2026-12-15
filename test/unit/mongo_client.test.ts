@@ -1298,6 +1298,39 @@ describe('MongoClient', function () {
       expect(thrown).to.equal(first);
       expectClosed(resources);
     });
+
+    it("closes the topology and server monitors when a session 'ended' listener throws, then rethrows", async function () {
+      const resources = monitorsOf(client);
+      const error = new Error("'ended' listener failed");
+      const session = client.startSession();
+      session.on('ended', () => {
+        throw error;
+      });
+
+      const thrown = await client.close().catch(error => error);
+
+      expect(thrown).to.equal(error);
+      expect(session.hasEnded).to.be.true;
+      expectClosed(resources);
+      expect(client.topology).to.be.undefined;
+    });
+
+    it("closes the topology and server monitors when a cursor 'close' listener throws, then rethrows", async function () {
+      const resources = monitorsOf(client);
+      const error = new Error("'close' listener failed");
+      const cursor = client.db('test').collection('test').find();
+      cursor.on('close', () => {
+        throw error;
+      });
+      expect(client.s.activeCursors.has(cursor)).to.be.true;
+
+      const thrown = await client.close().catch(error => error);
+
+      expect(thrown).to.equal(error);
+      expect(cursor.closed).to.be.true;
+      expectClosed(resources);
+      expect(client.topology).to.be.undefined;
+    });
   });
 
   describe('closeLock', function () {
