@@ -968,10 +968,6 @@ export const OPTIONS = {
     default: false,
     type: 'boolean'
   },
-  driverInfo: {
-    default: {},
-    type: 'record'
-  },
   enableUtf8Validation: { type: 'boolean', default: true },
   family: {
     transform({ name, values }): 4 | 6 {
@@ -1103,11 +1099,22 @@ export const OPTIONS = {
   },
   name: {
     target: 'driverInfo',
-    transform({ values, options }) {
+    transform({ values }) {
       const value = values.at(-1);
-      return { ...options.driverInfo, name: String(value) };
+      return { name: String(value) };
     }
   } as OptionDescriptor,
+  driverInfo: {
+    target: 'driverInfo',
+    default: {},
+    transform({ values, options }) {
+      const value = values.at(-1);
+      if (!isRecord(value)) {
+        throw new MongoParseError('driverInfo must be an object')
+      }
+      return { ...options.driverInfo, ...value };
+    }
+  },
   noDelay: {
     default: true,
     type: 'boolean'
