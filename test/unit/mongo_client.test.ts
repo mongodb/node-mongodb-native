@@ -1331,6 +1331,53 @@ describe('MongoClient', function () {
       expectClosed(resources);
       expect(client.topology).to.be.undefined;
     });
+
+    it('runs every cleanup step, including encrypter.close(), when an earlier step fails', async function () {
+      const resources = monitorsOf(client);
+      const commands: string[] = [];
+      mockServer.setMessageHandler(request => {
+        const commandName = Object.keys(request.document)[0];
+        commands.push(commandName);
+        if (isHello(request.document)) {
+          request.reply({ ...mock.HELLO, maxWireVersion: 21 });
+        } else {
+          request.reply({ ok: 1 });
+        }
+      });
+
+      // Use a session so the session pool has a session to send in `endSessions`.
+      const session = client.startSession();
+      await client.db('test').collection('test').insertOne({ a: 1 }, { session });
+      await session.endSession();
+
+      const closeCheckedOutConnections = sinon.spy(
+        resources.topology,
+        'closeCheckedOutConnections'
+      );
+      const topologyClose = sinon.spy(resources.topology, 'close');
+      const error = new Error('cursor close failed');
+      const failingCursorClose = sinon.stub().rejects(error);
+      const otherCursorClose = sinon.stub().resolves();
+      client.s.activeCursors.add({ close: failingCursorClose } as any);
+      client.s.activeCursors.add({ close: otherCursorClose } as any);
+      const endSession = sinon.stub().resolves();
+      client.s.activeSessions.add({ endSession } as any);
+      const encrypterClose = sinon.stub().resolves();
+      client.options.encrypter = { close: encrypterClose } as any;
+      commands.length = 0;
+
+      const thrown = await client.close().catch(error => error);
+
+      expect(thrown).to.equal(error);
+      expect(closeCheckedOutConnections).to.have.been.calledOnce;
+      expect(failingCursorClose).to.have.been.calledOnce;
+      expect(otherCursorClose).to.have.been.calledOnce;
+      expect(endSession).to.have.been.calledOnce;
+      expect(commands).to.include('endSessions');
+      expect(topologyClose).to.have.been.calledOnce;
+      expect(encrypterClose).to.have.been.calledOnceWith(client);
+      expectClosed(resources);
+    });
   });
 
   describe('closeLock', function () {
