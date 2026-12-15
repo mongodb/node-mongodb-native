@@ -308,6 +308,40 @@ describe('Connection String', function () {
     expect(options.zlibCompressionLevel).to.equal(4);
   });
 
+  describe('zstdLibrary option', function () {
+    it('is not set by default', function () {
+      const options = parseOptions('mongodb://localhost');
+      expect(options.zstdLibrary).to.equal(undefined);
+    });
+
+    for (const library of ['addon', 'builtin'] as const) {
+      it(`preserves '${library}' from the options object`, function () {
+        const options = parseOptions('mongodb://localhost', { zstdLibrary: library });
+        expect(options.zstdLibrary).to.equal(library);
+      });
+    }
+
+    it('throws when the value is not a valid library', function () {
+      expect(() =>
+        parseOptions('mongodb://localhost', { zstdLibrary: 'built-in' as any })
+      ).to.throw(MongoInvalidArgumentError, /zstdLibrary must be one of: addon, builtin/);
+    });
+
+    it('throws when the value is not a string', function () {
+      expect(() => parseOptions('mongodb://localhost', { zstdLibrary: ['addon'] as any })).to.throw(
+        MongoInvalidArgumentError,
+        /zstdLibrary must be one of/
+      );
+    });
+
+    it('throws when given in the connection string', function () {
+      expect(() => parseOptions('mongodb://localhost/?zstdLibrary=builtin')).to.throw(
+        MongoParseError,
+        'URI cannot contain `zstdLibrary`, it can only be passed to the client'
+      );
+    });
+  });
+
   it('should parse `readConcernLevel`', function () {
     const options = parseOptions('mongodb://localhost/?readConcernLevel=local');
     expect(options).to.have.property('readConcern');

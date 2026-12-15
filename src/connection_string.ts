@@ -7,6 +7,7 @@ import type { Document } from './bson';
 import { MongoCredentials } from './cmap/auth/mongo_credentials';
 import { AUTH_MECHS_AUTH_SRC_EXTERNAL, AuthMechanism } from './cmap/auth/providers';
 import { Compressor, type CompressorName } from './cmap/wire_protocol/compression';
+import { ZSTD_LIBRARY_NAMES, type ZstdLibraryName } from './deps';
 import { Encrypter } from './encrypter';
 import { MongoAPIError, MongoInvalidArgumentError, MongoParseError } from './error';
 import {
@@ -372,6 +373,12 @@ export function parseOptions(
   if (urlOptions.has('serverApi')) {
     throw new MongoParseError(
       'URI cannot contain `serverApi`, it can only be passed to the client'
+    );
+  }
+
+  if (urlOptions.has('zstdLibrary')) {
+    throw new MongoParseError(
+      'URI cannot contain `zstdLibrary`, it can only be passed to the client'
     );
   }
 
@@ -1407,6 +1414,16 @@ export const OPTIONS = {
   zlibCompressionLevel: {
     default: 0,
     type: 'int'
+  },
+  zstdLibrary: {
+    transform({ values: [value] }) {
+      if (!ZSTD_LIBRARY_NAMES.includes(value as ZstdLibraryName)) {
+        throw new MongoInvalidArgumentError(
+          `zstdLibrary must be one of: ${ZSTD_LIBRARY_NAMES.join(', ')}`
+        );
+      }
+      return value;
+    }
   },
   mongodbLogPath: {
     transform({ values: [value] }) {

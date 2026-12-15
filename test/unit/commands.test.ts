@@ -110,7 +110,7 @@ describe('class OpCompressedRequest', () => {
         });
 
         describe('zlib compression', function () {
-          before(function () {
+          beforeEach(function () {
             if (runNodelessTests) {
               this.currentTest.skipReason =
                 'This test relies on sinon spying on the compress() function, which is not currently possible in nodeless environments';
@@ -133,6 +133,17 @@ describe('class OpCompressedRequest', () => {
               agreedCompressor: 'snappy',
               zlibCompressionLevel: 3
             });
+          });
+
+          it('passes the zstd library to compress()', async function () {
+            const spy = sinon.spy(compression, 'compress');
+            await new OpCompressedRequest(msg, {
+              agreedCompressor: 'snappy',
+              zlibCompressionLevel: 3,
+              zstdLibrary: 'builtin'
+            }).toBin();
+
+            expect(spy.args[0][0]).to.have.property('zstdLibrary', 'builtin');
           });
         });
       });
