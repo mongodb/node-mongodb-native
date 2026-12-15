@@ -404,13 +404,14 @@ export function parseOptions(
 
   for (const key of allProvidedKeys) {
     const values = [];
+
+    const urlValues = urlOptions.get(key) ?? [];
+    values.push(...urlValues);
+
     const objectOptionValue = objectOptions.get(key);
     if (objectOptionValue != null) {
       values.push(objectOptionValue);
     }
-
-    const urlValues = urlOptions.get(key) ?? [];
-    values.push(...urlValues);
     allProvidedOptions.set(key, values);
   }
 
@@ -733,33 +734,35 @@ function setOption(
   const { target, type, transform } = descriptor;
   const name = target ?? key;
 
+  const lastValue = values.at(-1);
+
   switch (type) {
     case 'boolean':
-      mongoOptions[name] = getBoolean(name, values[0]);
+      mongoOptions[name] = getBoolean(name, lastValue);
       break;
     case 'int':
-      mongoOptions[name] = getIntFromOptions(name, values[0]);
+      mongoOptions[name] = getIntFromOptions(name, lastValue);
       break;
     case 'uint':
-      mongoOptions[name] = getUIntFromOptions(name, values[0]);
+      mongoOptions[name] = getUIntFromOptions(name, lastValue);
       break;
     case 'string':
-      if (values[0] == null) {
+      if (lastValue == null) {
         break;
       }
       // The value should always be a string here, but since the array is typed as unknown
       // there still needs to be an explicit cast.
       // eslint-disable-next-line @typescript-eslint/no-base-to-string
-      mongoOptions[name] = String(values[0]);
+      mongoOptions[name] = String(lastValue);
       break;
     case 'record':
-      if (!isRecord(values[0])) {
+      if (!isRecord(lastValue)) {
         throw new MongoParseError(`${name} must be an object`);
       }
-      mongoOptions[name] = values[0];
+      mongoOptions[name] = lastValue;
       break;
     case 'any':
-      mongoOptions[name] = values[0];
+      mongoOptions[name] = lastValue;
       break;
     default: {
       if (!transform) {
@@ -798,7 +801,8 @@ export const OPTIONS = {
   },
   auth: {
     target: 'credentials',
-    transform({ name, options, values: [value] }): MongoCredentials {
+    transform({ name, options, values }): MongoCredentials {
+      const value = values.at(-1);
       if (!isRecord(value, ['username', 'password'] as const)) {
         throw new MongoParseError(
           `${name} must be an object with 'username' and 'password' properties`
@@ -812,7 +816,8 @@ export const OPTIONS = {
   },
   authMechanism: {
     target: 'credentials',
-    transform({ options, values: [value] }): MongoCredentials {
+    transform({ options, values }): MongoCredentials {
+      const value = values.at(-1)
       const mechanisms = Object.values(AuthMechanism);
       let mechanism: AuthMechanism | undefined;
       try {
@@ -855,6 +860,7 @@ export const OPTIONS = {
       // as well as merge them together with a potentially provided object.
       let mechanismProperties = Object.create(null);
 
+      console.log({ options, values })
       for (const optionValue of values) {
         if (typeof optionValue === 'string') {
           for (const [key, value] of entriesFromString(optionValue)) {
@@ -878,7 +884,8 @@ export const OPTIONS = {
   },
   authSource: {
     target: 'credentials',
-    transform({ options, values: [value] }): MongoCredentials {
+    transform({ options, values }): MongoCredentials {
+      const value = values.at(-1);
       const source = String(value);
       return MongoCredentials.merge(options.credentials, { source });
     }
@@ -897,7 +904,8 @@ export const OPTIONS = {
   },
   serverApi: {
     target: 'serverApi',
-    transform({ values: [version] }): ServerApi {
+    transform({ values }): ServerApi {
+      const version = values.at(-1);
       const serverApiToValidate =
         typeof version === 'string' ? ({ version } as ServerApi) : (version as ServerApi);
       const versionToValidate = serverApiToValidate && serverApiToValidate.version;
@@ -924,7 +932,8 @@ export const OPTIONS = {
   compressors: {
     default: 'none',
     target: 'compressors',
-    transform({ values }) {
+    transform({ values: allValues }) {
+      const values = allValues.slice(-1) || [];
       const compressionList = new Set();
       for (const compVal of values as (CompressorName[] | string)[]) {
         const compValArray = typeof compVal === 'string' ? compVal.split(',') : compVal;
@@ -965,7 +974,8 @@ export const OPTIONS = {
   },
   enableUtf8Validation: { type: 'boolean', default: true },
   family: {
-    transform({ name, values: [value] }): 4 | 6 {
+    transform({ name, values }): 4 | 6 {
+      const value = values.at(-1);
       const transformValue = getIntFromOptions(name, value);
       if (transformValue === 4 || transformValue === 6) {
         return transformValue;
@@ -983,7 +993,8 @@ export const OPTIONS = {
   fsync: {
     deprecated: 'Please use journal instead',
     target: 'writeConcern',
-    transform({ name, options, values: [value] }): WriteConcern {
+    transform({ name, options, values }): WriteConcern {
+      const value = values.at(-1);
       const wc = WriteConcern.fromOptions({
         writeConcern: {
           ...options.writeConcern,
@@ -1004,7 +1015,8 @@ export const OPTIONS = {
   j: {
     deprecated: 'Please use journal instead',
     target: 'writeConcern',
-    transform({ name, options, values: [value] }): WriteConcern {
+    transform({ name, options, values }): WriteConcern {
+      const value = values.at(-1);
       const wc = WriteConcern.fromOptions({
         writeConcern: {
           ...options.writeConcern,
@@ -1017,7 +1029,8 @@ export const OPTIONS = {
   } as OptionDescriptor,
   journal: {
     target: 'writeConcern',
-    transform({ name, options, values: [value] }): WriteConcern {
+    transform({ name, options, values }): WriteConcern {
+      const value = values.at(-1);
       const wc = WriteConcern.fromOptions({
         writeConcern: {
           ...options.writeConcern,
@@ -1042,7 +1055,8 @@ export const OPTIONS = {
   },
   maxConnecting: {
     default: 2,
-    transform({ name, values: [value] }): number {
+    transform({ name, values }): number {
+      const value = values.at(-1);
       const maxConnecting = getUIntFromOptions(name, value);
       if (maxConnecting === 0) {
         throw new MongoInvalidArgumentError('maxConnecting must be > 0 if specified');
@@ -1060,7 +1074,8 @@ export const OPTIONS = {
   },
   maxStalenessSeconds: {
     target: 'readPreference',
-    transform({ name, options, values: [value] }) {
+    transform({ name, options, values }) {
+      const value = values.at(-1);
       const maxStalenessSeconds = getUIntFromOptions(name, value);
       if (options.readPreference) {
         return ReadPreference.fromOptions({
@@ -1088,7 +1103,8 @@ export const OPTIONS = {
   },
   name: {
     target: 'driverInfo',
-    transform({ values: [value], options }) {
+    transform({ values, options }) {
+      const value = values.at(-1);
       return { ...options.driverInfo, name: String(value) };
     }
   } as OptionDescriptor,
@@ -1098,7 +1114,8 @@ export const OPTIONS = {
   },
   pkFactory: {
     default: DEFAULT_PK_FACTORY,
-    transform({ values: [value] }): PkFactory {
+    transform({ values }): PkFactory {
+      const value = values.at(-1);
       if (isRecord(value, ['createPk'] as const) && typeof value.createPk === 'function') {
         return value as PkFactory;
       }
@@ -1134,7 +1151,8 @@ export const OPTIONS = {
     type: 'boolean'
   },
   readConcern: {
-    transform({ values: [value], options }) {
+    transform({ values, options }) {
+      const value = values.at(-1);
       if (value instanceof ReadConcern || isRecord(value, ['level'] as const)) {
         return ReadConcern.fromOptions({ ...options.readConcern, ...value });
       }
@@ -1143,7 +1161,8 @@ export const OPTIONS = {
   },
   readConcernLevel: {
     target: 'readConcern',
-    transform({ values: [level], options }) {
+    transform({ values, options }) {
+      const level = values.at(-1);
       return ReadConcern.fromOptions({
         ...options.readConcern,
         level: level as ReadConcernLevel
@@ -1152,7 +1171,8 @@ export const OPTIONS = {
   },
   readPreference: {
     default: ReadPreference.primary,
-    transform({ values: [value], options }) {
+    transform({ values, options }) {
+      const value = values.at(-1);
       if (value instanceof ReadPreference) {
         return ReadPreference.fromOptions({
           readPreference: { ...options.readPreference, ...value },
@@ -1233,7 +1253,8 @@ export const OPTIONS = {
   },
   serverMonitoringMode: {
     default: 'auto',
-    transform({ values: [value] }) {
+    transform({ values }) {
+      const value = values.at(-1);
       if (!Object.values(ServerMonitoringMode).includes(value as any)) {
         throw new MongoParseError(
           'serverMonitoringMode must be one of `auto`, `poll`, or `stream`'
@@ -1254,7 +1275,8 @@ export const OPTIONS = {
     type: 'uint'
   },
   srvAllowedHostsSuffix: {
-    transform({ values: [value] }): string {
+    transform({ values }): string {
+      const value = values.at(-1);
       if (typeof value !== 'string') {
         throw new MongoParseError('srvAllowedHostsSuffix must be a string');
       }
@@ -1262,7 +1284,8 @@ export const OPTIONS = {
     }
   },
   srvHostValidator: {
-    transform({ values: [value] }): (host: string) => boolean {
+    transform({ values }): (host: string) => boolean {
+      const value = values.at(-1);
       if (typeof value !== 'function') {
         throw new MongoParseError('srvHostValidator must be a function');
       }
@@ -1305,14 +1328,16 @@ export const OPTIONS = {
   },
   tlsAllowInvalidCertificates: {
     target: 'rejectUnauthorized',
-    transform({ name, values: [value] }) {
+    transform({ name, values }) {
+      const value = values.at(-1);
       // allowInvalidCertificates is the inverse of rejectUnauthorized
       return !getBoolean(name, value);
     }
   },
   tlsAllowInvalidHostnames: {
     target: 'checkServerIdentity',
-    transform({ name, values: [value] }) {
+    transform({ name, values }) {
+      const value = values.at(-1);
       // tlsAllowInvalidHostnames means setting the checkServerIdentity function to a noop
       return getBoolean(name, value) ? () => undefined : undefined;
     }
@@ -1331,7 +1356,8 @@ export const OPTIONS = {
     type: 'any'
   },
   tlsInsecure: {
-    transform({ name, options, values: [value] }) {
+    transform({ name, options, values }) {
+      const value = values.at(-1);
       const tlsInsecure = getBoolean(name, value);
       if (tlsInsecure) {
         options.checkServerIdentity = () => undefined;
@@ -1347,7 +1373,8 @@ export const OPTIONS = {
   },
   w: {
     target: 'writeConcern',
-    transform({ values: [value], options }) {
+    transform({ values, options }) {
+      const value = values.at(-1);
       return WriteConcern.fromOptions({ writeConcern: { ...options.writeConcern, w: value as W } });
     }
   },
@@ -1357,7 +1384,8 @@ export const OPTIONS = {
   },
   writeConcern: {
     target: 'writeConcern',
-    transform({ values: [value], options }) {
+    transform({ values, options }) {
+      const value = values.at(-1);
       if (isRecord(value) || value instanceof WriteConcern) {
         return WriteConcern.fromOptions({
           writeConcern: {
@@ -1380,7 +1408,8 @@ export const OPTIONS = {
   wtimeout: {
     deprecated: 'Please use wtimeoutMS instead',
     target: 'writeConcern',
-    transform({ values: [value], options }) {
+    transform({ values, options }) {
+      const value = values.at(-1);
       const wc = WriteConcern.fromOptions({
         writeConcern: {
           ...options.writeConcern,
@@ -1393,7 +1422,8 @@ export const OPTIONS = {
   } as OptionDescriptor,
   wtimeoutMS: {
     target: 'writeConcern',
-    transform({ values: [value], options }) {
+    transform({ values, options }) {
+      const value = values.at(-1);
       const wc = WriteConcern.fromOptions({
         writeConcern: {
           ...options.writeConcern,
@@ -1409,7 +1439,8 @@ export const OPTIONS = {
     type: 'int'
   },
   mongodbLogPath: {
-    transform({ values: [value] }) {
+    transform({ values }) {
+      const value = values.at(-1);
       if (
         !(
           (typeof value === 'string' && ['stderr', 'stdout'].includes(value)) ||
@@ -1427,7 +1458,8 @@ export const OPTIONS = {
     }
   },
   mongodbLogComponentSeverities: {
-    transform({ values: [value] }) {
+    transform({ values }) {
+      const value = values.at(-1);
       if (typeof value !== 'object' || !value) {
         throw new MongoAPIError(`Option 'mongodbLogComponentSeverities' must be a non-null object`);
       }
