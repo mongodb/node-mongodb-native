@@ -784,6 +784,9 @@ export class MongoClient extends TypedEventEmitter<MongoClientEvents> implements
    * After the close method completes there should be no MongoClient related resources [ref-ed in Node.js' event loop](https://docs.libuv.org/en/v1.x/handle.html#reference-counting).
    * This should allow Node.js to exit gracefully if MongoClient resources were the only active handles in the event loop.
    *
+   * If one of the cleanup steps fails, the remaining steps are still attempted so that the client's
+   * resources are released, and `close()` then rejects with the first error encountered.
+   *
    * @param _force - currently an unused flag that has no effect. Defaults to `false`.
    */
   async close(_force = false): Promise<void> {
