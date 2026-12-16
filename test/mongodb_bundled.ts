@@ -257,6 +257,7 @@ export const {
   OpMsgResponse,
   OpQueryRequest,
   OpReply,
+  OPTIONS,
   OrderedBulkOperation,
   parseOptions,
   parseSeverityFromString,
