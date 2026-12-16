@@ -247,6 +247,41 @@ describe('Connection String', function () {
       });
       expect(options.readPreference.tags).to.deep.equal([{ bar: 'foo' }, { baz: 'bar' }]);
     });
+
+    it('should keep the uri tags when only the mode is set in the options object', () => {
+      const options = parseOptions('mongodb://hostname?readPreferenceTags=dc:uri', {
+        readPreference: 'secondary'
+      });
+      expect(options.readPreference.mode).to.equal('secondary');
+      expect(options.readPreference.tags).to.deep.equal([{ dc: 'uri' }]);
+    });
+
+    it('should use the mode from the options object over the provisional mode for uri tags', () => {
+      const options = parseOptions('mongodb://hostname?readPreferenceTags=dc:uri', {
+        readPreference: 'nearest'
+      });
+      expect(options.readPreference.mode).to.equal('nearest');
+      expect(options.readPreference.tags).to.deep.equal([{ dc: 'uri' }]);
+    });
+  });
+
+  describe('readPreference option', function () {
+    it('should default to primary when it is not supplied but readPreferenceTags are', () => {
+      const options = parseOptions('mongodb://hostname?readPreferenceTags=dc:uri');
+      expect(options.readPreference.mode).to.equal('primary');
+      expect(options.readPreference.tags).to.deep.equal([{ dc: 'uri' }]);
+    });
+  });
+
+  describe('maxStalenessSeconds option', function () {
+    it('should be validated against the mode set in the options object', () => {
+      const options = parseOptions('mongodb://hostname?readPreference=primary', {
+        readPreference: 'secondary',
+        maxStalenessSeconds: 120
+      });
+      expect(options.readPreference.mode).to.equal('secondary');
+      expect(options.readPreference.maxStalenessSeconds).to.equal(120);
+    });
   });
 
   context('boolean options', function () {

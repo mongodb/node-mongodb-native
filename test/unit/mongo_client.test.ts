@@ -116,7 +116,7 @@ describe('MongoClient', function () {
     raw: true,
     readConcern: new ReadConcern(ReadConcern.AVAILABLE),
     readConcernLevel: ReadConcern.LINEARIZABLE,
-    readPreference: ReadPreference.primary,
+    readPreference: ReadPreference.secondary,
     readPreferenceTags: [{ loc: 'ny' }],
     replicaSet: 'phil',
     retryReads: false,

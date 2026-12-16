@@ -1116,20 +1116,6 @@ export const OPTIONS = {
     default: 100,
     type: 'uint'
   },
-  maxStalenessSeconds: {
-    target: 'readPreference',
-    transform({ name, options, values }) {
-      const value = values.at(-1);
-      const maxStalenessSeconds = getUIntFromOptions(name, value);
-      if (options.readPreference) {
-        return ReadPreference.fromOptions({
-          readPreference: { ...options.readPreference, maxStalenessSeconds }
-        });
-      } else {
-        return new ReadPreference('secondary', undefined, { maxStalenessSeconds });
-      }
-    }
-  },
   minInternalBufferSize: {
     type: 'uint'
   },
@@ -1256,6 +1242,21 @@ export const OPTIONS = {
       throw new MongoParseError(`Unknown ReadPreference value: ${value}`);
     }
   },
+  // Must stay after readPreference so it is validated against the final mode via new ReadPreference
+  maxStalenessSeconds: {
+    target: 'readPreference',
+    transform({ name, options, values }) {
+      const value = values.at(-1);
+      const maxStalenessSeconds = getUIntFromOptions(name, value);
+      if (options.readPreference) {
+        return ReadPreference.fromOptions({
+          readPreference: { ...options.readPreference, maxStalenessSeconds }
+        });
+      } else {
+        return new ReadPreference('secondary', undefined, { maxStalenessSeconds });
+      }
+    }
+  },
   readPreferenceTags: {
     target: 'readPreference',
     transform({
@@ -1282,6 +1283,10 @@ export const OPTIONS = {
           }
         }
         readPreferenceTags.push(readPreferenceTag);
+      }
+      // The mode can still come from code, so keep the tags on a provisional mode until then
+      if (!options.readPreference) {
+        return new ReadPreference('secondary', readPreferenceTags);
       }
       return ReadPreference.fromOptions({
         readPreference: options.readPreference,
