@@ -317,7 +317,7 @@ describe('Connection String', function () {
       'srvMaxHosts',
       'srvServiceName',
       'srvAllowedHostsSuffix',
-     
+
       // code-only
       'autoEncryption',
       'fieldsAsRaw',
@@ -334,12 +334,12 @@ describe('Connection String', function () {
       // Validation rules forbid the test
       'tls',
       'ssl',
-      
+
       // Cannot be provided on its own
       'proxyHost',
       'proxyPort',
       'proxyUsername',
-      'proxyPassword',
+      'proxyPassword'
     ]);
 
     const valuesByType: Record<string, { uriValue: string; codeValue: unknown }> = {
@@ -370,7 +370,7 @@ describe('Connection String', function () {
       const { type, transform, target, ignored } = descriptor;
       const resolvedKey = target ?? key;
       // Skips targets with multiple targeters
-      if (ignored || skipped.has(key) || keysByTarget.get(resolvedKey)!.length > 1) continue;
+      if (ignored || skipped.has(key) || (keysByTarget.get(resolvedKey) || []).length > 1) continue;
 
       // Does the key require a custom value? If so, use that, otherwise use the normal type or transform
       const values = valueOverrides[key] ?? (transform ? undefined : valuesByType[type]);

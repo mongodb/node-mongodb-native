@@ -487,7 +487,7 @@ export function parseOptions(
       // Take code options over uri options
       if (values.length > 0) {
         applyProvidedOption(key, descriptor, values);
-      // Otherwise set the default when uri is being set and no value is found
+        // Otherwise set the default when uri is being set and no value is found
       } else if (source === 'uri' && codeValue == null && DEFAULT_OPTIONS.has(key)) {
         setOption(mongoOptions, key, descriptor, [DEFAULT_OPTIONS.get(key)]);
       }
@@ -866,7 +866,7 @@ export const OPTIONS = {
   authMechanism: {
     target: 'credentials',
     transform({ options, values }): MongoCredentials {
-      const value = values.at(-1)
+      const value = values.at(-1);
       const mechanisms = Object.values(AuthMechanism);
       let mechanism: AuthMechanism | undefined;
       try {
@@ -1157,7 +1157,7 @@ export const OPTIONS = {
     transform({ values, options }) {
       const value = values.at(-1);
       if (!isRecord(value)) {
-        throw new MongoParseError('driverInfo must be an object')
+        throw new MongoParseError('driverInfo must be an object');
       }
       return { ...options.driverInfo, ...value };
     }
