@@ -265,6 +265,17 @@ class CaseInsensitiveMap<Value = any> extends Map<string, Value> {
   }
 }
 
+// Targets written by several option keys which span multiple sources.
+const SOURCE_ORDERED_TARGETS: ReadonlySet<string> = new Set([
+  'writeConcern',
+  'readConcern',
+  'readPreference',
+  'rejectUnauthorized',
+  'checkServerIdentity',
+  'passphrase',
+  'tlsInsecure'
+]);
+
 export function parseOptions(
   uri: string,
   mongoClient: MongoClient | MongoClientOptions | undefined = undefined,
@@ -411,13 +422,14 @@ export function parseOptions(
 
   for (const key of allProvidedKeys) {
     const values = [];
+
+    const urlValues = urlOptions.get(key) ?? [];
+    values.push(...urlValues);
+
     const objectOptionValue = objectOptions.get(key);
     if (objectOptionValue != null) {
       values.push(objectOptionValue);
     }
-
-    const urlValues = urlOptions.get(key) ?? [];
-    values.push(...urlValues);
     allProvidedOptions.set(key, values);
   }
 
@@ -442,23 +454,50 @@ export function parseOptions(
   }
 
   // Option parsing and setting
+  const applyProvidedOption = (key: string, descriptor: OptionDescriptor, values: unknown[]) => {
+    const { deprecated, ignored } = descriptor;
+    if (deprecated) {
+      const deprecatedMsg = typeof deprecated === 'string' ? `: ${deprecated}` : '';
+      emitWarning(`${key} is a deprecated option${deprecatedMsg}`);
+    }
+
+    if (ignored) return;
+
+    setOption(mongoOptions, key, descriptor, values);
+  };
+  const isSourceOrdered = (key: string, descriptor: OptionDescriptor) =>
+    SOURCE_ORDERED_TARGETS.has(descriptor.target ?? key);
 
   for (const [key, descriptor] of Object.entries(OPTIONS)) {
+    // Skip evaluating descriptors with siblings from multiple sources
+    if (isSourceOrdered(key, descriptor)) continue;
+
     const values = allProvidedOptions.get(key);
     if (!values || values.length === 0) {
       if (DEFAULT_OPTIONS.has(key)) {
         setOption(mongoOptions, key, descriptor, [DEFAULT_OPTIONS.get(key)]);
       }
     } else {
-      const { deprecated, ignored } = descriptor;
-      if (deprecated) {
-        const deprecatedMsg = typeof deprecated === 'string' ? `: ${deprecated}` : '';
-        emitWarning(`${key} is a deprecated option${deprecatedMsg}`);
+      applyProvidedOption(key, descriptor, values);
+    }
+  }
+
+  // Source ordered options: URI values first, then code values
+  for (const source of ['uri', 'code'] as const) {
+    for (const [key, descriptor] of Object.entries(OPTIONS)) {
+      if (!isSourceOrdered(key, descriptor)) continue;
+
+      const codeValue = objectOptions.get(key);
+      const codeValues = codeValue != null ? [codeValue] : [];
+      const values = source === 'uri' ? (urlOptions.get(key) ?? []) : codeValues;
+
+      // Take code options over uri options
+      if (values.length > 0) {
+        applyProvidedOption(key, descriptor, values);
+      // Otherwise set the default when uri is being set and no value is found
+      } else if (source === 'uri' && codeValue == null && DEFAULT_OPTIONS.has(key)) {
+        setOption(mongoOptions, key, descriptor, [DEFAULT_OPTIONS.get(key)]);
       }
-
-      if (ignored) continue;
-
-      setOption(mongoOptions, key, descriptor, values);
     }
   }
 
@@ -731,6 +770,17 @@ function isIgnoredOption(key: string): boolean {
   );
 }
 
+// Carry-up non-deprecated fields from a WriteConcern so the complexity of bleeding
+// deprecated values can be washed away. Should only be called within a transformer
+// that ultimately resolves a WriteConcern
+function writeConcernSettings(writeConcern?: WriteConcern) {
+  return {
+    w: writeConcern?.w,
+    wtimeoutMS: writeConcern?.wtimeoutMS,
+    journal: writeConcern?.journal
+  };
+}
+
 function setOption(
   mongoOptions: any,
   key: string,
@@ -740,33 +790,35 @@ function setOption(
   const { target, type, transform } = descriptor;
   const name = target ?? key;
 
+  const lastValue = values.at(-1);
+
   switch (type) {
     case 'boolean':
-      mongoOptions[name] = getBoolean(name, values[0]);
+      mongoOptions[name] = getBoolean(name, lastValue);
       break;
     case 'int':
-      mongoOptions[name] = getIntFromOptions(name, values[0]);
+      mongoOptions[name] = getIntFromOptions(name, lastValue);
       break;
     case 'uint':
-      mongoOptions[name] = getUIntFromOptions(name, values[0]);
+      mongoOptions[name] = getUIntFromOptions(name, lastValue);
       break;
     case 'string':
-      if (values[0] == null) {
+      if (lastValue == null) {
         break;
       }
       // The value should always be a string here, but since the array is typed as unknown
       // there still needs to be an explicit cast.
       // eslint-disable-next-line @typescript-eslint/no-base-to-string
-      mongoOptions[name] = String(values[0]);
+      mongoOptions[name] = String(lastValue);
       break;
     case 'record':
-      if (!isRecord(values[0])) {
+      if (!isRecord(lastValue)) {
         throw new MongoParseError(`${name} must be an object`);
       }
-      mongoOptions[name] = values[0];
+      mongoOptions[name] = lastValue;
       break;
     case 'any':
-      mongoOptions[name] = values[0];
+      mongoOptions[name] = lastValue;
       break;
     default: {
       if (!transform) {
@@ -805,7 +857,8 @@ export const OPTIONS = {
   },
   auth: {
     target: 'credentials',
-    transform({ name, options, values: [value] }): MongoCredentials {
+    transform({ name, options, values }): MongoCredentials {
+      const value = values.at(-1);
       if (!isRecord(value, ['username', 'password'] as const)) {
         throw new MongoParseError(
           `${name} must be an object with 'username' and 'password' properties`
@@ -819,7 +872,8 @@ export const OPTIONS = {
   },
   authMechanism: {
     target: 'credentials',
-    transform({ options, values: [value] }): MongoCredentials {
+    transform({ options, values }): MongoCredentials {
+      const value = values.at(-1)
       const mechanisms = Object.values(AuthMechanism);
       let mechanism: AuthMechanism | undefined;
       try {
@@ -861,7 +915,6 @@ export const OPTIONS = {
       // as an object to the MongoClient. So we must transform the string options
       // as well as merge them together with a potentially provided object.
       let mechanismProperties = Object.create(null);
-
       for (const optionValue of values) {
         if (typeof optionValue === 'string') {
           for (const [key, value] of entriesFromString(optionValue)) {
@@ -885,7 +938,8 @@ export const OPTIONS = {
   },
   authSource: {
     target: 'credentials',
-    transform({ options, values: [value] }): MongoCredentials {
+    transform({ options, values }): MongoCredentials {
+      const value = values.at(-1);
       const source = String(value);
       return MongoCredentials.merge(options.credentials, { source });
     }
@@ -904,7 +958,8 @@ export const OPTIONS = {
   },
   serverApi: {
     target: 'serverApi',
-    transform({ values: [version] }): ServerApi {
+    transform({ values }): ServerApi {
+      const version = values.at(-1);
       const serverApiToValidate =
         typeof version === 'string' ? ({ version } as ServerApi) : (version as ServerApi);
       const versionToValidate = serverApiToValidate && serverApiToValidate.version;
@@ -931,7 +986,8 @@ export const OPTIONS = {
   compressors: {
     default: 'none',
     target: 'compressors',
-    transform({ values }) {
+    transform({ values: allValues }) {
+      const values = allValues.slice(-1) || [];
       const compressionList = new Set();
       for (const compVal of values as (CompressorName[] | string)[]) {
         const compValArray = typeof compVal === 'string' ? compVal.split(',') : compVal;
@@ -966,13 +1022,10 @@ export const OPTIONS = {
     default: false,
     type: 'boolean'
   },
-  driverInfo: {
-    default: {},
-    type: 'record'
-  },
   enableUtf8Validation: { type: 'boolean', default: true },
   family: {
-    transform({ name, values: [value] }): 4 | 6 {
+    transform({ name, values }): 4 | 6 {
+      const value = values.at(-1);
       const transformValue = getIntFromOptions(name, value);
       if (transformValue === 4 || transformValue === 6) {
         return transformValue;
@@ -990,10 +1043,11 @@ export const OPTIONS = {
   fsync: {
     deprecated: 'Please use journal instead',
     target: 'writeConcern',
-    transform({ name, options, values: [value] }): WriteConcern {
+    transform({ name, options, values }): WriteConcern {
+      const value = values.at(-1);
       const wc = WriteConcern.fromOptions({
         writeConcern: {
-          ...options.writeConcern,
+          ...writeConcernSettings(options.writeConcern),
           fsync: getBoolean(name, value)
         }
       });
@@ -1011,10 +1065,11 @@ export const OPTIONS = {
   j: {
     deprecated: 'Please use journal instead',
     target: 'writeConcern',
-    transform({ name, options, values: [value] }): WriteConcern {
+    transform({ name, options, values }): WriteConcern {
+      const value = values.at(-1);
       const wc = WriteConcern.fromOptions({
         writeConcern: {
-          ...options.writeConcern,
+          ...writeConcernSettings(options.writeConcern),
           journal: getBoolean(name, value)
         }
       });
@@ -1024,10 +1079,11 @@ export const OPTIONS = {
   } as OptionDescriptor,
   journal: {
     target: 'writeConcern',
-    transform({ name, options, values: [value] }): WriteConcern {
+    transform({ name, options, values }): WriteConcern {
+      const value = values.at(-1);
       const wc = WriteConcern.fromOptions({
         writeConcern: {
-          ...options.writeConcern,
+          ...writeConcernSettings(options.writeConcern),
           journal: getBoolean(name, value)
         }
       });
@@ -1049,7 +1105,8 @@ export const OPTIONS = {
   },
   maxConnecting: {
     default: 2,
-    transform({ name, values: [value] }): number {
+    transform({ name, values }): number {
+      const value = values.at(-1);
       const maxConnecting = getUIntFromOptions(name, value);
       if (maxConnecting === 0) {
         throw new MongoInvalidArgumentError('maxConnecting must be > 0 if specified');
@@ -1067,7 +1124,8 @@ export const OPTIONS = {
   },
   maxStalenessSeconds: {
     target: 'readPreference',
-    transform({ name, options, values: [value] }) {
+    transform({ name, options, values }) {
+      const value = values.at(-1);
       const maxStalenessSeconds = getUIntFromOptions(name, value);
       if (options.readPreference) {
         return ReadPreference.fromOptions({
@@ -1095,17 +1153,30 @@ export const OPTIONS = {
   },
   name: {
     target: 'driverInfo',
-    transform({ values: [value], options }) {
-      return { ...options.driverInfo, name: String(value) };
+    transform({ values }) {
+      const value = values.at(-1);
+      return { name: String(value) };
     }
   } as OptionDescriptor,
+  driverInfo: {
+    target: 'driverInfo',
+    default: {},
+    transform({ values, options }) {
+      const value = values.at(-1);
+      if (!isRecord(value)) {
+        throw new MongoParseError('driverInfo must be an object')
+      }
+      return { ...options.driverInfo, ...value };
+    }
+  },
   noDelay: {
     default: true,
     type: 'boolean'
   },
   pkFactory: {
     default: DEFAULT_PK_FACTORY,
-    transform({ values: [value] }): PkFactory {
+    transform({ values }): PkFactory {
+      const value = values.at(-1);
       if (isRecord(value, ['createPk'] as const) && typeof value.createPk === 'function') {
         return value as PkFactory;
       }
@@ -1141,7 +1212,8 @@ export const OPTIONS = {
     type: 'boolean'
   },
   readConcern: {
-    transform({ values: [value], options }) {
+    transform({ values, options }) {
+      const value = values.at(-1);
       if (value instanceof ReadConcern || isRecord(value, ['level'] as const)) {
         return ReadConcern.fromOptions({ ...options.readConcern, ...value });
       }
@@ -1150,7 +1222,8 @@ export const OPTIONS = {
   },
   readConcernLevel: {
     target: 'readConcern',
-    transform({ values: [level], options }) {
+    transform({ values, options }) {
+      const level = values.at(-1);
       return ReadConcern.fromOptions({
         ...options.readConcern,
         level: level as ReadConcernLevel
@@ -1159,7 +1232,8 @@ export const OPTIONS = {
   },
   readPreference: {
     default: ReadPreference.primary,
-    transform({ values: [value], options }) {
+    transform({ values, options }) {
+      const value = values.at(-1);
       if (value instanceof ReadPreference) {
         return ReadPreference.fromOptions({
           readPreference: { ...options.readPreference, ...value },
@@ -1240,7 +1314,8 @@ export const OPTIONS = {
   },
   serverMonitoringMode: {
     default: 'auto',
-    transform({ values: [value] }) {
+    transform({ values }) {
+      const value = values.at(-1);
       if (!Object.values(ServerMonitoringMode).includes(value as any)) {
         throw new MongoParseError(
           'serverMonitoringMode must be one of `auto`, `poll`, or `stream`'
@@ -1261,7 +1336,8 @@ export const OPTIONS = {
     type: 'uint'
   },
   srvAllowedHostsSuffix: {
-    transform({ values: [value] }): string {
+    transform({ values }): string {
+      const value = values.at(-1);
       if (typeof value !== 'string') {
         throw new MongoParseError('srvAllowedHostsSuffix must be a string');
       }
@@ -1269,7 +1345,8 @@ export const OPTIONS = {
     }
   },
   srvHostValidator: {
-    transform({ values: [value] }): (host: string) => boolean {
+    transform({ values }): (host: string) => boolean {
+      const value = values.at(-1);
       if (typeof value !== 'function') {
         throw new MongoParseError('srvHostValidator must be a function');
       }
@@ -1312,14 +1389,16 @@ export const OPTIONS = {
   },
   tlsAllowInvalidCertificates: {
     target: 'rejectUnauthorized',
-    transform({ name, values: [value] }) {
+    transform({ name, values }) {
+      const value = values.at(-1);
       // allowInvalidCertificates is the inverse of rejectUnauthorized
       return !getBoolean(name, value);
     }
   },
   tlsAllowInvalidHostnames: {
     target: 'checkServerIdentity',
-    transform({ name, values: [value] }) {
+    transform({ name, values }) {
+      const value = values.at(-1);
       // tlsAllowInvalidHostnames means setting the checkServerIdentity function to a noop
       return getBoolean(name, value) ? () => undefined : undefined;
     }
@@ -1337,8 +1416,10 @@ export const OPTIONS = {
     target: 'passphrase',
     type: 'any'
   },
+  // Needs to happen after all options which are potentially modified
   tlsInsecure: {
-    transform({ name, options, values: [value] }) {
+    transform({ name, options, values }) {
+      const value = values.at(-1);
       const tlsInsecure = getBoolean(name, value);
       if (tlsInsecure) {
         options.checkServerIdentity = () => undefined;
@@ -1354,8 +1435,11 @@ export const OPTIONS = {
   },
   w: {
     target: 'writeConcern',
-    transform({ values: [value], options }) {
-      return WriteConcern.fromOptions({ writeConcern: { ...options.writeConcern, w: value as W } });
+    transform({ values, options }) {
+      const value = values.at(-1);
+      return WriteConcern.fromOptions({
+        writeConcern: { ...writeConcernSettings(options.writeConcern), w: value as W }
+      });
     }
   },
   waitQueueTimeoutMS: {
@@ -1364,18 +1448,19 @@ export const OPTIONS = {
   },
   writeConcern: {
     target: 'writeConcern',
-    transform({ values: [value], options }) {
+    transform({ values, options }) {
+      const value = values.at(-1);
       if (isRecord(value) || value instanceof WriteConcern) {
         return WriteConcern.fromOptions({
           writeConcern: {
-            ...options.writeConcern,
+            ...writeConcernSettings(options.writeConcern),
             ...value
           }
         });
       } else if (value === 'majority' || typeof value === 'number') {
         return WriteConcern.fromOptions({
           writeConcern: {
-            ...options.writeConcern,
+            ...writeConcernSettings(options.writeConcern),
             w: value
           }
         });
@@ -1387,10 +1472,11 @@ export const OPTIONS = {
   wtimeout: {
     deprecated: 'Please use wtimeoutMS instead',
     target: 'writeConcern',
-    transform({ values: [value], options }) {
+    transform({ values, options }) {
+      const value = values.at(-1);
       const wc = WriteConcern.fromOptions({
         writeConcern: {
-          ...options.writeConcern,
+          ...writeConcernSettings(options.writeConcern),
           wtimeout: getUIntFromOptions('wtimeout', value)
         }
       });
@@ -1400,10 +1486,11 @@ export const OPTIONS = {
   } as OptionDescriptor,
   wtimeoutMS: {
     target: 'writeConcern',
-    transform({ values: [value], options }) {
+    transform({ values, options }) {
+      const value = values.at(-1);
       const wc = WriteConcern.fromOptions({
         writeConcern: {
-          ...options.writeConcern,
+          ...writeConcernSettings(options.writeConcern),
           wtimeoutMS: getUIntFromOptions('wtimeoutMS', value)
         }
       });
@@ -1426,7 +1513,8 @@ export const OPTIONS = {
     }
   },
   mongodbLogPath: {
-    transform({ values: [value] }) {
+    transform({ values }) {
+      const value = values.at(-1);
       if (
         !(
           (typeof value === 'string' && ['stderr', 'stdout'].includes(value)) ||
@@ -1444,7 +1532,8 @@ export const OPTIONS = {
     }
   },
   mongodbLogComponentSeverities: {
-    transform({ values: [value] }) {
+    transform({ values }) {
+      const value = values.at(-1);
       if (typeof value !== 'object' || !value) {
         throw new MongoAPIError(`Option 'mongodbLogComponentSeverities' must be a non-null object`);
       }
@@ -1479,6 +1568,7 @@ export const OPTIONS = {
   secureContext: { type: 'any' },
   enableTrace: { type: 'any' },
   requestCert: { type: 'any' },
+  // Must stay after tlsInsecure and tlsAllowInvalidCertificates so it wins within a source
   rejectUnauthorized: { type: 'any' },
   checkServerIdentity: { type: 'any' },
   keepAliveInitialDelay: { type: 'any' },
