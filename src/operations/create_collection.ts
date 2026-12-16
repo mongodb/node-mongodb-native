@@ -207,9 +207,8 @@ export async function createCollections<TSchema extends Document>(
       db,
       name,
       { __safeContent__: 1 },
-      false,
-      { session: options.session },
-      undefined
+      undefined,
+      { session: options.session }
     );
     await executeOperation(db.client, createIndexOp, timeoutContext);
   }

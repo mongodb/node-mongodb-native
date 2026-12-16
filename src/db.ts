@@ -20,10 +20,11 @@ import {
 import { executeOperation } from './operations/execute_operation';
 import {
   CreateIndexesOperation,
-  type CreateIndexesOptions,
+  type CreateIndexOptions,
   type IndexDescriptionCompact,
   type IndexDescriptionInfo,
   type IndexInformationOptions,
+  type IndexOptions,
   type IndexSpecification
 } from './operations/indexes';
 import type { CollectionInfo, ListCollectionsOptions } from './operations/list_collections';
@@ -443,14 +444,20 @@ export class Db {
   /**
    * Creates an index on the db and collection.
    *
+   * Options for the index itself are given in `indexOptions`, and options for the
+   * `createIndexes` command are given separately in `commandOptions`. Unknown fields in
+   * `indexOptions` are sent to the server, which validates them.
+   *
    * @param name - Name of the collection to create the index on.
    * @param indexSpec - Specify the field to index, or an index specification
-   * @param options - Optional settings for the command
+   * @param indexOptions - Optional settings for the index
+   * @param commandOptions - Optional settings for the `createIndexes` command
    */
   async createIndex(
     name: string,
     indexSpec: IndexSpecification,
-    options?: CreateIndexesOptions
+    indexOptions?: IndexOptions,
+    commandOptions?: CreateIndexOptions
   ): Promise<string> {
     const indexes = await executeOperation(
       this.client,
@@ -458,9 +465,8 @@ export class Db {
         this,
         name,
         indexSpec,
-        false,
-        options ?? {},
-        undefined
+        indexOptions,
+        commandOptions ?? {}
       )
     );
     return indexes[0];

@@ -1073,7 +1073,7 @@ describe('Cursor', function () {
         .catch(e => e);
       test.ok(err != null);
 
-      await col.createIndex({ x: 1 }, { sparse: true });
+      await col.createIndex({ x: 1 }, { sparse: true }, undefined);
 
       count = await col.find({ i: 1 }, { hint: 'x_1' }).count();
       test.equal(0, count);

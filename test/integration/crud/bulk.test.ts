@@ -232,7 +232,7 @@ describe('Bulk', function () {
         beforeEach(async function () {
           const db = client.db();
           col = db.collection('test');
-          await col.createIndex([{ a: 1 }], { unique: true, sparse: false });
+          await col.createIndex([{ a: 1 }], { unique: true, sparse: false }, undefined);
         });
 
         async function assertFailsWithDuplicateFields(input, isOrdered, expectedInsertedIds) {
@@ -292,7 +292,7 @@ describe('Bulk', function () {
         beforeEach(async function () {
           const db = client.db();
           col = db.collection('test');
-          await col.createIndex([{ a: 1 }], { unique: true, sparse: false });
+          await col.createIndex([{ a: 1 }], { unique: true, sparse: false }, undefined);
         });
 
         async function assertFailsWithDuplicateFields(input, isOrdered, expectedInsertedIds) {
@@ -396,7 +396,7 @@ describe('Bulk', function () {
     const col = db.collection('batch_write_ordered_ops_10');
 
     // Add unique index on b field causing all updates to fail
-    await col.createIndex({ a: 1 }, { unique: true, sparse: false });
+    await col.createIndex({ a: 1 }, { unique: true, sparse: false }, undefined);
 
     const batch = col.initializeOrderedBulkOp();
     batch.insert({ b: 1, a: 1 });
@@ -535,7 +535,7 @@ describe('Bulk', function () {
     const col = db.collection('batch_write_ordered_ops_2');
 
     // Add unique index on field `a` causing all updates to fail
-    await col.createIndex({ a: 1 }, { unique: true, sparse: false });
+    await col.createIndex({ a: 1 }, { unique: true, sparse: false }, undefined);
 
     const batch = col.initializeOrderedBulkOp();
     batch.insert({ b: 1, a: 1 });
@@ -627,7 +627,7 @@ describe('Bulk', function () {
     const db = client.db();
     const col = db.collection('batch_write_ordered_ops_6');
     // Add unique index on b field causing all updates to fail
-    await col.createIndex({ b: 1 }, { unique: true, sparse: false });
+    await col.createIndex({ b: 1 }, { unique: true, sparse: false }, undefined);
     const batch = col.initializeOrderedBulkOp();
 
     // Add some operations to be executed in order
@@ -663,7 +663,7 @@ describe('Bulk', function () {
     const col = db.collection('batch_write_ordered_ops_7');
 
     // Add unique index on b field causing all updates to fail
-    await col.createIndex({ b: 1 }, { unique: true, sparse: false });
+    await col.createIndex({ b: 1 }, { unique: true, sparse: false }, undefined);
 
     const batch = col.initializeOrderedBulkOp();
     batch.insert({ a: 1 });
@@ -787,7 +787,7 @@ describe('Bulk', function () {
     const col = db.collection('batch_write_unordered_ops_legacy_1');
 
     // Add unique index on b field causing all updates to fail
-    await col.createIndex({ a: 1 }, { unique: true, sparse: false });
+    await col.createIndex({ a: 1 }, { unique: true, sparse: false }, undefined);
 
     // Initialize the unordered Batch
     const batch = col.initializeUnorderedBulkOp();
@@ -834,7 +834,7 @@ describe('Bulk', function () {
     const col = db.collection('batch_write_unordered_ops_legacy_2');
 
     // Add unique index on b field causing all updates to fail
-    await col.createIndex({ a: 1 }, { unique: true, sparse: false });
+    await col.createIndex({ a: 1 }, { unique: true, sparse: false }, undefined);
 
     // Initialize the unordered Batch
     const batch = col.initializeUnorderedBulkOp();
@@ -924,7 +924,7 @@ describe('Bulk', function () {
     );
 
     // Add unique index on b field causing all updates to fail
-    await col.createIndex({ b: 1 }, { unique: true, sparse: false });
+    await col.createIndex({ b: 1 }, { unique: true, sparse: false }, undefined);
 
     // Initialize the unordered Batch
     const batch = col.initializeUnorderedBulkOp();
@@ -999,7 +999,7 @@ describe('Bulk', function () {
         const col = db.collection('batch_write_unordered_ops_legacy_7');
 
         // Add unique index on b field causing all updates to fail
-        await col.createIndex({ b: 1 }, { unique: true, sparse: false });
+        await col.createIndex({ b: 1 }, { unique: true, sparse: false }, undefined);
 
         // Initialize the unordered Batch
         const batch = col.initializeUnorderedBulkOp();
@@ -1490,7 +1490,7 @@ describe('Bulk', function () {
     const coll = client.db().collection<{ _id: number; a: number }>('bulk_write_ordering_test');
     await coll.drop();
     await coll.insertMany(Array.from({ length: 4 }, (_, i) => ({ _id: i, a: i })));
-    await coll.createIndex({ a: 1 }, { unique: true });
+    await coll.createIndex({ a: 1 }, { unique: true }, undefined);
     const err = await coll
       .bulkWrite(
         [
@@ -1527,7 +1527,7 @@ describe('Bulk', function () {
   it('should not fail on the first error in an unorderd bulkWrite', async function () {
     const coll = client.db().collection('bulk_op_ordering_test');
     await coll.drop();
-    await coll.createIndex({ email: 1 }, { unique: true, background: false });
+    await coll.createIndex({ email: 1 }, { unique: true, background: false }, undefined);
     await Promise.all([
       coll.updateOne(
         { email: 'adam@gmail.com' },

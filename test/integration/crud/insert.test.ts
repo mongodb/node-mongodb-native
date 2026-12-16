@@ -962,7 +962,7 @@ describe('crud - insert', function () {
 
       await col.drop();
 
-      const createIndexRes = await col.createIndex({ a: 1 }, { unique: true });
+      const createIndexRes = await col.createIndex({ a: 1 }, { unique: true }, undefined);
       expect(createIndexRes).to.equal('a_1');
 
       const insertManyRes = await col
@@ -980,7 +980,7 @@ describe('crud - insert', function () {
 
       await col.drop();
 
-      const createIndexRes = await col.createIndex({ a: 1 }, { unique: true });
+      const createIndexRes = await col.createIndex({ a: 1 }, { unique: true }, undefined);
       expect(createIndexRes).to.equal('a_1');
 
       const insertManyRes = await col
