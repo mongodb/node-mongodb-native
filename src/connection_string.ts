@@ -921,7 +921,7 @@ export const OPTIONS = {
           if (!isRecord(optionValue)) {
             throw new MongoParseError('AuthMechanismProperties must be an object');
           }
-          mechanismProperties = { ...optionValue };
+          mechanismProperties = { ...mechanismProperties, ...optionValue };
         }
       }
       return MongoCredentials.merge(options.credentials, {
@@ -1055,6 +1055,21 @@ export const OPTIONS = {
   ignoreUndefined: {
     type: 'boolean'
   },
+  // journal must stay before j: when both are given in one source, j wins (as in WriteConcern.fromOptions)
+  journal: {
+    target: 'writeConcern',
+    transform({ name, options, values }): WriteConcern {
+      const value = values.at(-1);
+      const wc = WriteConcern.fromOptions({
+        writeConcern: {
+          ...writeConcernSettings(options.writeConcern),
+          journal: getBoolean(name, value)
+        }
+      });
+      if (!wc) throw new MongoParseError(`Unable to make a writeConcern from journal=${value}`);
+      return wc;
+    }
+  },
   j: {
     deprecated: 'Please use journal instead',
     target: 'writeConcern',
@@ -1070,20 +1085,6 @@ export const OPTIONS = {
       return wc;
     }
   } as OptionDescriptor,
-  journal: {
-    target: 'writeConcern',
-    transform({ name, options, values }): WriteConcern {
-      const value = values.at(-1);
-      const wc = WriteConcern.fromOptions({
-        writeConcern: {
-          ...writeConcernSettings(options.writeConcern),
-          journal: getBoolean(name, value)
-        }
-      });
-      if (!wc) throw new MongoParseError(`Unable to make a writeConcern from journal=${value}`);
-      return wc;
-    }
-  },
   loadBalanced: {
     default: false,
     type: 'boolean'
@@ -1462,6 +1463,21 @@ export const OPTIONS = {
       throw new MongoParseError('Invalid WriteConcern cannot parse');
     }
   },
+  // wtimeoutMS must stay before wtimeout: when both are given in one source, wtimeout wins
+  wtimeoutMS: {
+    target: 'writeConcern',
+    transform({ values, options }) {
+      const value = values.at(-1);
+      const wc = WriteConcern.fromOptions({
+        writeConcern: {
+          ...writeConcernSettings(options.writeConcern),
+          wtimeoutMS: getUIntFromOptions('wtimeoutMS', value)
+        }
+      });
+      if (wc) return wc;
+      throw new MongoParseError(`Cannot make WriteConcern from wtimeout`);
+    }
+  },
   wtimeout: {
     deprecated: 'Please use wtimeoutMS instead',
     target: 'writeConcern',
@@ -1477,20 +1493,6 @@ export const OPTIONS = {
       throw new MongoParseError(`Cannot make WriteConcern from wtimeout`);
     }
   } as OptionDescriptor,
-  wtimeoutMS: {
-    target: 'writeConcern',
-    transform({ values, options }) {
-      const value = values.at(-1);
-      const wc = WriteConcern.fromOptions({
-        writeConcern: {
-          ...writeConcernSettings(options.writeConcern),
-          wtimeoutMS: getUIntFromOptions('wtimeoutMS', value)
-        }
-      });
-      if (wc) return wc;
-      throw new MongoParseError(`Cannot make WriteConcern from wtimeout`);
-    }
-  },
   zlibCompressionLevel: {
     default: 0,
     type: 'int'

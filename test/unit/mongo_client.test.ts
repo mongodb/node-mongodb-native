@@ -148,6 +148,8 @@ describe('MongoClient', function () {
     expect(options).has.property('writeConcern');
     expect(options.writeConcern).has.property('w', 2);
     expect(options.writeConcern).has.property('j', true);
+    expect(options.writeConcern).has.property('wtimeout', 5);
+    expect(options.writeConcern).has.property('wtimeoutMS', 5);
   });
 
   const allURIOptions =
