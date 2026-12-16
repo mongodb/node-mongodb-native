@@ -1037,7 +1037,7 @@ tasks:
         type: setup
         params:
           updates:
-            - {key: NODE_LTS_VERSION, value: '20'}
+            - {key: NODE_LTS_VERSION, value: 22.24.0}
       - func: install dependencies
       - command: subprocess.exec
         type: test
