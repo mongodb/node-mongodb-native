@@ -908,8 +908,6 @@ export const OPTIONS = {
       // as an object to the MongoClient. So we must transform the string options
       // as well as merge them together with a potentially provided object.
       let mechanismProperties = Object.create(null);
-
-      console.log({ options, values })
       for (const optionValue of values) {
         if (typeof optionValue === 'string') {
           for (const [key, value] of entriesFromString(optionValue)) {
@@ -1382,7 +1380,6 @@ export const OPTIONS = {
   tls: {
     type: 'boolean'
   },
-  rejectUnauthorized: { type: 'any' },
   tlsAllowInvalidCertificates: {
     target: 'rejectUnauthorized',
     transform({ name, values }) {
@@ -1554,6 +1551,8 @@ export const OPTIONS = {
   secureContext: { type: 'any' },
   enableTrace: { type: 'any' },
   requestCert: { type: 'any' },
+  // Must stay after tlsInsecure and tlsAllowInvalidCertificates so it wins within a source
+  rejectUnauthorized: { type: 'any' },
   checkServerIdentity: { type: 'any' },
   keepAliveInitialDelay: { type: 'any' },
   ALPNProtocols: { type: 'any' },
