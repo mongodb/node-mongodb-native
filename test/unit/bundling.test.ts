@@ -74,7 +74,7 @@ describe('bundling the runtime adapters into ESM output', function () {
         outfile: esmBundlePath,
         platform: 'node',
         format: 'esm',
-        target: 'node20',
+        target: 'node22',
         logLevel: 'silent'
       });
     }
