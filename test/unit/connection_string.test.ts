@@ -20,6 +20,7 @@ import {
   type MongoOptions,
   MongoParseError,
   MongoRuntimeError,
+  OPTIONS,
   parseOptions,
   resolveSRVRecord
 } from '../mongodb';
@@ -306,6 +307,235 @@ describe('Connection String', function () {
     expect(options).to.have.property('compressors');
     expect(options.compressors).to.include('zlib');
     expect(options.zlibCompressionLevel).to.equal(4);
+  });
+
+  it('prefers the code value over the URI value for every option', function () {
+    // Options that cannot be given a URI value and a different code value on their own
+    const skipped = new Set([
+      // uri-only
+      'loadBalanced',
+      'srvMaxHosts',
+      'srvServiceName',
+      'srvAllowedHostsSuffix',
+     
+      // code-only
+      'autoEncryption',
+      'fieldsAsRaw',
+      'runtimeAdapters',
+      'pkFactory',
+      'srvHostValidator',
+      'mongodbLogComponentSeverities',
+      'serverApi',
+
+      // Covered by their own tests
+      'compressors',
+      'tlsInsecure',
+
+      // Validation rules forbid the test
+      'tls',
+      'ssl',
+      
+      // Cannot be provided on its own
+      'proxyHost',
+      'proxyPort',
+      'proxyUsername',
+      'proxyPassword',
+    ]);
+
+    const valuesByType: Record<string, { uriValue: string; codeValue: unknown }> = {
+      boolean: { uriValue: 'true', codeValue: false },
+      int: { uriValue: '1', codeValue: 2 },
+      uint: { uriValue: '1', codeValue: 2 },
+      string: { uriValue: 'fromUri', codeValue: 'fromCode' },
+      any: { uriValue: 'fromUri', codeValue: 'fromCode' }
+    };
+
+    // Transformed options that need a value their transform accepts
+    const valueOverrides: Record<string, { uriValue: string; codeValue: unknown }> = {
+      family: { uriValue: '4', codeValue: 6 },
+      maxConnecting: { uriValue: '1', codeValue: 5 },
+      serverMonitoringMode: { uriValue: 'poll', codeValue: 'stream' },
+      mongodbLogPath: { uriValue: 'stdout', codeValue: 'stderr' }
+    };
+
+    // A list of all 'targets' with an arr of their targeter keys
+    const keysByTarget = new Map<string, string[]>();
+    for (const [key, descriptor] of Object.entries<any>(OPTIONS)) {
+      const target = descriptor.target ?? key;
+      keysByTarget.set(target, [...(keysByTarget.get(target) ?? []), key]);
+    }
+
+    const failures: string[] = [];
+    for (const [key, descriptor] of Object.entries<any>(OPTIONS)) {
+      const { type, transform, target, ignored } = descriptor;
+      const resolvedKey = target ?? key;
+      // Skips targets with multiple targeters
+      if (ignored || skipped.has(key) || keysByTarget.get(resolvedKey)!.length > 1) continue;
+
+      // Does the key require a custom value? If so, use that, otherwise use the normal type or transform
+      const values = valueOverrides[key] ?? (transform ? undefined : valuesByType[type]);
+      if (!values) {
+        failures.push(`${key}: no test values defined`);
+        continue;
+      }
+
+      const { uriValue, codeValue } = values;
+      const uri = `mongodb://localhost/?${key}=${uriValue}`;
+      try {
+        const uriOnly = (parseOptions(uri) as any)[resolvedKey];
+        const codeOnly = (parseOptions('mongodb://localhost/', { [key]: codeValue }) as any)[
+          resolvedKey
+        ];
+        const both = (parseOptions(uri, { [key]: codeValue }) as any)[resolvedKey];
+        expect(uriOnly, 'the URI value must differ from the code value').to.not.deep.equal(
+          codeOnly
+        );
+        expect(both, 'the code value must win').to.deep.equal(codeOnly);
+      } catch (error) {
+        failures.push(`${key}: ${error.message}`);
+      }
+    }
+
+    expect(failures).to.deep.equal([]);
+  });
+
+  it('prefers the code value over the URI value for options that share a target', function () {
+    const host = 'mongodb://localhost/';
+    const cases: Array<{
+      uri: string;
+      code: Record<string, unknown>;
+      read: (options: MongoOptions) => unknown;
+      expected: unknown;
+    }> = [
+      // credentials
+      {
+        uri: 'mongodb://uriUser:uriPass@localhost/',
+        code: { auth: { username: 'codeUser', password: 'codePass' } },
+        read: o => o.credentials?.username,
+        expected: 'codeUser'
+      },
+      {
+        uri: 'mongodb://u:p@localhost/?authMechanism=SCRAM-SHA-1',
+        code: { authMechanism: 'SCRAM-SHA-256' },
+        read: o => o.credentials?.mechanism,
+        expected: 'SCRAM-SHA-256'
+      },
+      {
+        uri: 'mongodb://u:p@localhost/?authSource=uriDb',
+        code: { authSource: 'codeDb' },
+        read: o => o.credentials?.source,
+        expected: 'codeDb'
+      },
+      {
+        uri: 'mongodb://u@localhost/?authMechanism=GSSAPI&authMechanismProperties=SERVICE_NAME:uri',
+        code: { authMechanismProperties: { SERVICE_NAME: 'code' } },
+        read: o => o.credentials?.mechanismProperties.SERVICE_NAME,
+        expected: 'code'
+      },
+      // writeConcern
+      {
+        uri: `${host}?j=false`,
+        code: { writeConcern: { journal: true } },
+        read: o => o.writeConcern?.journal,
+        expected: true
+      },
+      {
+        uri: `${host}?wtimeout=1`,
+        code: { wtimeoutMS: 2 },
+        read: o => o.writeConcern?.wtimeoutMS,
+        expected: 2
+      },
+      {
+        uri: `${host}?writeConcern=majority`,
+        code: { w: 1 },
+        read: o => o.writeConcern?.w,
+        expected: 1
+      },
+      {
+        // parts the code does not set are kept from the URI
+        uri: `${host}?w=majority`,
+        code: { journal: true },
+        read: o => [o.writeConcern?.w, o.writeConcern?.journal],
+        expected: ['majority', true]
+      },
+      // readConcern
+      {
+        uri: `${host}?readConcernLevel=local`,
+        code: { readConcern: { level: 'majority' } },
+        read: o => o.readConcern?.level,
+        expected: 'majority'
+      },
+      // readPreference
+      {
+        uri: `${host}?readPreference=secondary&readPreferenceTags=dc:uri`,
+        code: { readPreferenceTags: [{ dc: 'code' }] },
+        read: o => o.readPreference.tags,
+        expected: [{ dc: 'code' }]
+      },
+      {
+        uri: `${host}?readPreference=secondary&readPreferenceTags=dc:uri`,
+        code: { readPreference: { mode: 'secondary', tags: [{ dc: 'code' }] } },
+        read: o => o.readPreference.tags,
+        expected: [{ dc: 'code' }]
+      },
+      // driverInfo
+      {
+        uri: `${host}?name=fromUri`,
+        code: { driverInfo: { name: 'fromCode' } },
+        read: o => o.driverInfo.name,
+        expected: 'fromCode'
+      },
+      // tls
+      {
+        uri: `${host}?rejectUnauthorized=false`,
+        code: { tlsAllowInvalidCertificates: false },
+        read: o => o.rejectUnauthorized,
+        expected: true
+      },
+      {
+        uri: `${host}?rejectUnauthorized=false`,
+        code: { tlsInsecure: false },
+        read: o => o.rejectUnauthorized,
+        expected: true
+      },
+      {
+        uri: `${host}?tlsAllowInvalidCertificates=true`,
+        code: { rejectUnauthorized: true },
+        read: o => o.rejectUnauthorized,
+        expected: true
+      },
+      {
+        uri: `${host}?tlsInsecure=true`,
+        code: { rejectUnauthorized: true },
+        read: o => o.rejectUnauthorized,
+        expected: true
+      },
+      // passphrase
+      {
+        uri: `${host}?passphrase=fromUri`,
+        code: { tlsCertificateKeyFilePassword: 'fromCode' },
+        read: o => o.passphrase,
+        expected: 'fromCode'
+      }
+    ];
+
+    const failures: string[] = [];
+    for (const { uri, code, read, expected } of cases) {
+      try {
+        expect(read(parseOptions(uri, code))).to.deep.equal(expected);
+      } catch (error) {
+        failures.push(`${uri} with ${inspect(code)}: ${error.message}`);
+      }
+    }
+
+    expect(failures).to.deep.equal([]);
+  });
+
+  it('does not combine compressors from the URI and the options object', function () {
+    const options = parseOptions('mongodb://localhost/?compressors=zlib', {
+      compressors: ['snappy']
+    });
+    expect(options.compressors).to.deep.equal(['snappy']);
   });
 
   it('should parse `readConcernLevel`', function () {
