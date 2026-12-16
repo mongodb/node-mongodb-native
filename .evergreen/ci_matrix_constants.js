@@ -1,8 +1,7 @@
 const SERVER_VERSION_LATEST = 'latest';
 const MONGODB_VERSIONS = [SERVER_VERSION_LATEST, 'rapid', '9.0', '8.0', '7.0', '6.0', '5.0', '4.4'];
 const versions = [
-  { codeName: 'iron', versionNumber: '20.19.0' },
-  { codeName: 'jod', versionNumber: 22 },
+  { codeName: 'jod', versionNumber: '22.24.0' },
   { codeName: 'krypton', versionNumber: 24 }
 ];
 const NODE_VERSIONS = versions.map(({ versionNumber }) => versionNumber).sort();
