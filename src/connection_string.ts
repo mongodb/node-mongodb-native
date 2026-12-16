@@ -1412,6 +1412,23 @@ export const OPTIONS = {
     target: 'passphrase',
     type: 'any'
   },
+  // Needs to happen after all options which are potentially modified
+  tlsInsecure: {
+    transform({ name, options, values }) {
+      const value = values.at(-1);
+      const tlsInsecure = getBoolean(name, value);
+      if (tlsInsecure) {
+        options.checkServerIdentity = () => undefined;
+        options.rejectUnauthorized = false;
+      } else {
+        options.checkServerIdentity = options.tlsAllowInvalidHostnames
+          ? () => undefined
+          : undefined;
+        options.rejectUnauthorized = options.tlsAllowInvalidCertificates ? false : true;
+      }
+      return tlsInsecure;
+    }
+  },
   w: {
     target: 'writeConcern',
     transform({ values, options }) {
@@ -1527,23 +1544,6 @@ export const OPTIONS = {
     }
   },
   mongodbLogMaxDocumentLength: { type: 'uint' },
-  // Needs to happen after all options which are potentially modified
-  tlsInsecure: {
-    transform({ name, options, values }) {
-      const value = values.at(-1);
-      const tlsInsecure = getBoolean(name, value);
-      if (tlsInsecure) {
-        options.checkServerIdentity = () => undefined;
-        options.rejectUnauthorized = false;
-      } else {
-        options.checkServerIdentity = options.tlsAllowInvalidHostnames
-          ? () => undefined
-          : undefined;
-        options.rejectUnauthorized = options.tlsAllowInvalidCertificates ? false : true;
-      }
-      return tlsInsecure;
-    }
-  },
   // Custom types for modifying core behavior
   connectionType: { type: 'any' },
   srvPoller: { type: 'any' },
