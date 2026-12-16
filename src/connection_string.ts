@@ -264,6 +264,17 @@ class CaseInsensitiveMap<Value = any> extends Map<string, Value> {
   }
 }
 
+// Targets written by several option keys which span multiple sources.
+const SOURCE_ORDERED_TARGETS: ReadonlySet<string> = new Set([
+  'writeConcern',
+  'readConcern',
+  'readPreference',
+  'rejectUnauthorized',
+  'checkServerIdentity',
+  'passphrase',
+  'tlsInsecure'
+]);
+
 export function parseOptions(
   uri: string,
   mongoClient: MongoClient | MongoClientOptions | undefined = undefined,
@@ -436,23 +447,50 @@ export function parseOptions(
   }
 
   // Option parsing and setting
+  const applyProvidedOption = (key: string, descriptor: OptionDescriptor, values: unknown[]) => {
+    const { deprecated, ignored } = descriptor;
+    if (deprecated) {
+      const deprecatedMsg = typeof deprecated === 'string' ? `: ${deprecated}` : '';
+      emitWarning(`${key} is a deprecated option${deprecatedMsg}`);
+    }
+
+    if (ignored) return;
+
+    setOption(mongoOptions, key, descriptor, values);
+  };
+  const isSourceOrdered = (key: string, descriptor: OptionDescriptor) =>
+    SOURCE_ORDERED_TARGETS.has(descriptor.target ?? key);
 
   for (const [key, descriptor] of Object.entries(OPTIONS)) {
+    // Skip evaluating descriptors with siblings from multiple sources
+    if (isSourceOrdered(key, descriptor)) continue;
+
     const values = allProvidedOptions.get(key);
     if (!values || values.length === 0) {
       if (DEFAULT_OPTIONS.has(key)) {
         setOption(mongoOptions, key, descriptor, [DEFAULT_OPTIONS.get(key)]);
       }
     } else {
-      const { deprecated, ignored } = descriptor;
-      if (deprecated) {
-        const deprecatedMsg = typeof deprecated === 'string' ? `: ${deprecated}` : '';
-        emitWarning(`${key} is a deprecated option${deprecatedMsg}`);
+      applyProvidedOption(key, descriptor, values);
+    }
+  }
+
+  // Source ordered options: URI values first, then code values
+  for (const source of ['uri', 'code'] as const) {
+    for (const [key, descriptor] of Object.entries(OPTIONS)) {
+      if (!isSourceOrdered(key, descriptor)) continue;
+
+      const codeValue = objectOptions.get(key);
+      const codeValues = codeValue != null ? [codeValue] : [];
+      const values = source === 'uri' ? (urlOptions.get(key) ?? []) : codeValues;
+
+      // Take code options over uri options
+      if (values.length > 0) {
+        applyProvidedOption(key, descriptor, values);
+      // Otherwise set the default when uri is being set and no value is found
+      } else if (source === 'uri' && codeValue == null && DEFAULT_OPTIONS.has(key)) {
+        setOption(mongoOptions, key, descriptor, [DEFAULT_OPTIONS.get(key)]);
       }
-
-      if (ignored) continue;
-
-      setOption(mongoOptions, key, descriptor, values);
     }
   }
 
@@ -725,6 +763,17 @@ function isIgnoredOption(key: string): boolean {
   );
 }
 
+// Carry-up non-deprecated fields from a WriteConcern so the complexity of bleeding
+// deprecated values can be washed away. Should only be called within a transformer
+// that ultimately resolves a WriteConcern
+function writeConcernSettings(writeConcern?: WriteConcern) {
+  return {
+    w: writeConcern?.w,
+    wtimeoutMS: writeConcern?.wtimeoutMS,
+    journal: writeConcern?.journal
+  };
+}
+
 function setOption(
   mongoOptions: any,
   key: string,
@@ -993,7 +1042,7 @@ export const OPTIONS = {
       const value = values.at(-1);
       const wc = WriteConcern.fromOptions({
         writeConcern: {
-          ...options.writeConcern,
+          ...writeConcernSettings(options.writeConcern),
           fsync: getBoolean(name, value)
         }
       });
@@ -1015,7 +1064,7 @@ export const OPTIONS = {
       const value = values.at(-1);
       const wc = WriteConcern.fromOptions({
         writeConcern: {
-          ...options.writeConcern,
+          ...writeConcernSettings(options.writeConcern),
           journal: getBoolean(name, value)
         }
       });
@@ -1029,7 +1078,7 @@ export const OPTIONS = {
       const value = values.at(-1);
       const wc = WriteConcern.fromOptions({
         writeConcern: {
-          ...options.writeConcern,
+          ...writeConcernSettings(options.writeConcern),
           journal: getBoolean(name, value)
         }
       });
@@ -1333,6 +1382,7 @@ export const OPTIONS = {
   tls: {
     type: 'boolean'
   },
+  rejectUnauthorized: { type: 'any' },
   tlsAllowInvalidCertificates: {
     target: 'rejectUnauthorized',
     transform({ name, values }) {
@@ -1362,27 +1412,13 @@ export const OPTIONS = {
     target: 'passphrase',
     type: 'any'
   },
-  tlsInsecure: {
-    transform({ name, options, values }) {
-      const value = values.at(-1);
-      const tlsInsecure = getBoolean(name, value);
-      if (tlsInsecure) {
-        options.checkServerIdentity = () => undefined;
-        options.rejectUnauthorized = false;
-      } else {
-        options.checkServerIdentity = options.tlsAllowInvalidHostnames
-          ? () => undefined
-          : undefined;
-        options.rejectUnauthorized = options.tlsAllowInvalidCertificates ? false : true;
-      }
-      return tlsInsecure;
-    }
-  },
   w: {
     target: 'writeConcern',
     transform({ values, options }) {
       const value = values.at(-1);
-      return WriteConcern.fromOptions({ writeConcern: { ...options.writeConcern, w: value as W } });
+      return WriteConcern.fromOptions({
+        writeConcern: { ...writeConcernSettings(options.writeConcern), w: value as W }
+      });
     }
   },
   waitQueueTimeoutMS: {
@@ -1396,14 +1432,14 @@ export const OPTIONS = {
       if (isRecord(value) || value instanceof WriteConcern) {
         return WriteConcern.fromOptions({
           writeConcern: {
-            ...options.writeConcern,
+            ...writeConcernSettings(options.writeConcern),
             ...value
           }
         });
       } else if (value === 'majority' || typeof value === 'number') {
         return WriteConcern.fromOptions({
           writeConcern: {
-            ...options.writeConcern,
+            ...writeConcernSettings(options.writeConcern),
             w: value
           }
         });
@@ -1419,7 +1455,7 @@ export const OPTIONS = {
       const value = values.at(-1);
       const wc = WriteConcern.fromOptions({
         writeConcern: {
-          ...options.writeConcern,
+          ...writeConcernSettings(options.writeConcern),
           wtimeout: getUIntFromOptions('wtimeout', value)
         }
       });
@@ -1433,7 +1469,7 @@ export const OPTIONS = {
       const value = values.at(-1);
       const wc = WriteConcern.fromOptions({
         writeConcern: {
-          ...options.writeConcern,
+          ...writeConcernSettings(options.writeConcern),
           wtimeoutMS: getUIntFromOptions('wtimeoutMS', value)
         }
       });
@@ -1491,6 +1527,23 @@ export const OPTIONS = {
     }
   },
   mongodbLogMaxDocumentLength: { type: 'uint' },
+  // Needs to happen after all options which are potentially modified
+  tlsInsecure: {
+    transform({ name, options, values }) {
+      const value = values.at(-1);
+      const tlsInsecure = getBoolean(name, value);
+      if (tlsInsecure) {
+        options.checkServerIdentity = () => undefined;
+        options.rejectUnauthorized = false;
+      } else {
+        options.checkServerIdentity = options.tlsAllowInvalidHostnames
+          ? () => undefined
+          : undefined;
+        options.rejectUnauthorized = options.tlsAllowInvalidCertificates ? false : true;
+      }
+      return tlsInsecure;
+    }
+  },
   // Custom types for modifying core behavior
   connectionType: { type: 'any' },
   srvPoller: { type: 'any' },
@@ -1501,7 +1554,6 @@ export const OPTIONS = {
   secureContext: { type: 'any' },
   enableTrace: { type: 'any' },
   requestCert: { type: 'any' },
-  rejectUnauthorized: { type: 'any' },
   checkServerIdentity: { type: 'any' },
   keepAliveInitialDelay: { type: 'any' },
   ALPNProtocols: { type: 'any' },
