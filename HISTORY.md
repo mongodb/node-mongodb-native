@@ -2,6 +2,25 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [8.0.0-alpha](https://github.com/mongodb/node-mongodb-native/compare/v7.10.1...v8.0.0-alpha) (2026-12-17)
+
+
+### ⚠ BREAKING CHANGES
+
+* **NODE-7714:** update dependencies and peer dependencies for V8 ([#5170](https://github.com/mongodb/node-mongodb-native/issues/5170))
+* **NODE-7707:** require Node.js 22.24.0 or later ([#5165](https://github.com/mongodb/node-mongodb-native/issues/5165))
+* **NODE-7868:** remove allowUnknownIndexOptions from createIndex and createIndexes ([#5154](https://github.com/mongodb/node-mongodb-native/issues/5154))
+* **NODE-7332:** remove the deprecated new_collection option from rename ([#5164](https://github.com/mongodb/node-mongodb-native/issues/5164))
+* **NODE-7342:** make SelectServerOptions internal ([#5149](https://github.com/mongodb/node-mongodb-native/issues/5149))
+
+### Features
+
+* **NODE-7332:** remove the deprecated new_collection option from rename ([#5164](https://github.com/mongodb/node-mongodb-native/issues/5164)) ([a9f2c97](https://github.com/mongodb/node-mongodb-native/commit/a9f2c97f3e626ec01f65d386c10e8171974e0597))
+* **NODE-7342:** make SelectServerOptions internal ([#5149](https://github.com/mongodb/node-mongodb-native/issues/5149)) ([44dc42e](https://github.com/mongodb/node-mongodb-native/commit/44dc42e2d62bc4b4ae45cb901054174cd86e772d))
+* **NODE-7707:** require Node.js 22.24.0 or later ([#5165](https://github.com/mongodb/node-mongodb-native/issues/5165)) ([af88f98](https://github.com/mongodb/node-mongodb-native/commit/af88f981cb3905b10cecb8b405c1060267da2e02))
+* **NODE-7714:** update dependencies and peer dependencies for V8 ([#5170](https://github.com/mongodb/node-mongodb-native/issues/5170)) ([0c19e84](https://github.com/mongodb/node-mongodb-native/commit/0c19e84a70663b2a9755fecbc474b0987b38ac8c))
+* **NODE-7868:** remove allowUnknownIndexOptions from createIndex and createIndexes ([#5154](https://github.com/mongodb/node-mongodb-native/issues/5154)) ([619c5aa](https://github.com/mongodb/node-mongodb-native/commit/619c5aa87ccc1c58573863e16c9a334b777efb64))
+
 ## [7.10.1](https://github.com/mongodb/node-mongodb-native/compare/v7.10.0...v7.10.1) (2026-12-15)
 
 
