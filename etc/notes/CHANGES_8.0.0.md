@@ -1,7 +1,8 @@
 <!--
-  DRAFT (NODE-7841). Built from the Release Highlight sections of the V8 PRs.
-  Sections marked "NOT MERGED YET" describe PRs that are still open: re-check them against the merged code before the 8.0.0 release.
-  Remove this comment and all "NOT MERGED YET" markers before the 8.0.0 release.
+  DRAFT (NODE-7841). Built from the Release Highlight sections of the V8 PRs, as of 8.0.0-alpha.
+  The only section for a PR that is still open is the one marked "NOT MERGED YET" (NODE-7895, #5167):
+  keep it if #5167 ships in 8.0.0, remove it (and its Contents and breaking-changes entries) if it does not.
+  Before the 8.0.0 release: remove this comment and the marker, and replace the ALL BREAKING CHANGES list with the 8.0.0 release notes.
 -->
 
 # Changes in the MongoDB Node.js Driver v8
@@ -28,9 +29,11 @@ The main focus of this release was keeping up with the Node.js runtime, a strict
   - [Numeric constructors throw on malformed strings](#numeric-constructors-throw-on-malformed-strings)
   - [`DBRef` keeps dots in the collection name](#dbref-keeps-dots-in-the-collection-name)
   - [`EJSON.stringify` throws on null bytes in field names](#ejsonstringify-throws-on-null-bytes-in-field-names)
+  - [`Binary.toExtendedJSON()` only encodes the written bytes](#binarytoextendedjson-only-encodes-the-written-bytes)
   - [Other BSON changes](#other-bson-changes)
 - [💥 Misc breaking improvements](#-misc-breaking-improvements)
   - [Index options are no longer filtered by the driver, `allowUnknownIndexOptions` is removed](#index-options-are-no-longer-filtered-by-the-driver-allowunknownindexoptions-is-removed)
+  - [Options passed in code now consistently take precedence over the connection string](#options-passed-in-code-now-consistently-take-precedence-over-the-connection-string)
 - [📜 Removal of deprecated functionality](#-removal-of-deprecated-functionality)
   - [`new_collection` is removed from `RenameOptions`](#new_collection-is-removed-from-renameoptions)
   - [`SelectServerOptions` is now internal](#selectserveroptions-is-now-internal)
@@ -38,15 +41,11 @@ The main focus of this release was keeping up with the Node.js runtime, a strict
 
 ## 🛠️ Runtime and dependency updates
 
-<!-- NOT MERGED YET: #5165 (NODE-7707) -->
-
 ### Minimum Node.js version is now v22.24.0
 
 The minimum supported Node.js version is now [v22.24.0](https://nodejs.org/en/blog/release/v22.24.0). Node.js 20 reached end of life on 2026-04-30. We strive to keep our minimum supported Node.js version in sync with the runtime's [release cadence](https://nodejs.dev/en/about/releases/) to keep up with the latest security updates and modern language features.
 
 On older versions, npm prints an `EBADENGINE` warning at install time, or fails the install when `engine-strict` is enabled.
-
-<!-- NOT MERGED YET: #5170 (NODE-7714) -->
 
 ### `bson` and `mongodb-connection-string-url` versions 8.0.0
 
@@ -73,8 +72,6 @@ Additionally, the driver is now compatible with the following packages:
 
 The driver re-exports the BSON types (`ObjectId`, `Long`, `Timestamp`, `DBRef` and others) and uses `bson` to encode every command and document. The following `bson@8` changes are the ones driver users are most likely to notice. See the [BSON V8 release notes](https://github.com/mongodb/js-bson/releases/tag/v8.0.0) for the complete list.
 
-<!-- NOT MERGED YET: js-bson#991 (NODE-8075) -->
-
 ### BSON type objects from bson 7 are rejected
 
 bson 8 only serializes BSON type objects (`ObjectId`, `Long`, `Binary` and so on) that were created by bson 8. Passing one created by bson 7 to the driver, for example in a filter or a document to insert, throws a `BSONVersionError`:
@@ -97,8 +94,6 @@ await collection.insertOne({ _id: Symbol('abc') });
 
 A JavaScript `Symbol` cannot be represented in BSON. If you want a BSON symbol, create it with `new BSONSymbol('abc')`. Functions are not affected: they are still skipped unless `serializeFunctions` is set.
 
-<!-- NOT MERGED YET: js-bson#984 (NODE-8063) -->
-
 ### `Timestamp` is no longer a `Long`
 
 A BSON `Timestamp` is a pair of two unsigned 32 bit values: `t` (seconds since the Unix epoch) and `i` (an increment). It no longer extends `Long`, so the 64 bit integer methods it inherited are removed. They were deprecated in bson 7.3.0. This affects every `Timestamp` the driver returns, such as `operationTime`, `clusterTime` and change stream `clusterTime` values.
@@ -110,8 +105,6 @@ A BSON `Timestamp` is a pair of two unsigned 32 bit values: `t` (seconds since t
 | `ts.toNumber()`           | `ts.toBigInt()`                              |
 | `ts.add(other)`           | not available, a `Timestamp` is not a number |
 | `Timestamp.fromNumber(n)` | `new Timestamp({ t, i })`                    |
-
-<!-- NOT MERGED YET: js-bson#983 (NODE-8058) -->
 
 ### Numeric constructors throw on malformed strings
 
@@ -144,15 +137,29 @@ This also applies to DBRefs read from the server: a stored `{ $ref: 'foo.bar', $
 
 `EJSON.stringify()` and `EJSON.serialize()` now throw a `BSONError` when a document has a field name containing a null byte (`\x00`), matching `BSON.serialize()` and `EJSON.parse()`. Null bytes in values are still allowed.
 
+### `Binary.toExtendedJSON()` only encodes the written bytes
+
+A `Binary` made with `new Binary()` and filled with `put()` or `write()` has a larger buffer than its content; its `position` marks where the content ends. `toExtendedJSON()` used to encode the whole buffer, zero padding included. Now it encodes only the bytes up to `position`, so `EJSON.stringify()` output for such a `Binary` changes:
+
+```ts
+const bin = new Binary();
+bin.put(1);
+bin.put(2);
+bin.put(3);
+EJSON.stringify(bin);
+// driver 7: {"$binary":{"base64":"AQIDAAAA…AAA=","subType":"00"}} (256 bytes)
+// driver 8: {"$binary":{"base64":"AQID","subType":"00"}} (3 bytes)
+```
+
+A `Binary` read from the server, parsed from Extended JSON or created from a `Uint8Array` is not affected. If you compare EJSON output produced by driver 7 and driver 8 for such values, expect them to differ.
+
 ### Other BSON changes
 
 - The deprecated static `ObjectId.cacheHexString` flag has been removed. `ObjectId.toHexString()` is already fast and no longer caches its result.
 - `BSON.onDemand.ByteUtils` and `BSON.onDemand.NumberUtils` have been removed. Use the top-level `BSON.ByteUtils` and `BSON.NumberUtils` instead.
-- <!-- NOT MERGED YET: js-bson#982 (NODE-8054) --> `BSON.ByteUtils.toUTF8` and `BSON.ByteUtils.fromUTF8` kept their names, but each now does what the other did before: `toUTF8(string)` returns bytes and `fromUTF8(bytes, start, end, fatal)` returns a string, matching `toHex`/`fromHex` and `toBase64`/`fromBase64`. Because the names are unchanged, plain JavaScript will not report an error for a call you missed.
+- `BSON.ByteUtils.toUTF8` and `BSON.ByteUtils.fromUTF8` kept their names, but each now does what the other did before: `toUTF8(string)` returns bytes and `fromUTF8(bytes, start, end, fatal)` returns a string, matching `toHex`/`fromHex` and `toBase64`/`fromBase64`. Because the names are unchanged, plain JavaScript will not report an error for a call you missed.
 
 ## 💥 Misc breaking improvements
-
-<!-- NOT MERGED YET: #5154 (NODE-7868) -->
 
 ### Index options are no longer filtered by the driver, `allowUnknownIndexOptions` is removed
 
@@ -176,7 +183,28 @@ Index options accept any field, so the compiler does not catch command options s
 
 `CreateIndexesOptions` now holds only command options, like `CreateIndexOptions`, and no longer accepts index options. The third parameter of `createIndexes` (`allowUnknownIndexOptions`) is removed as well.
 
-<!-- NOT MERGED YET: NODE-7895 (#5167, work in progress): URI values overriding programmatic options. Add a section here if it ships in 8.0.0. -->
+<!-- NOT MERGED YET: NODE-7895 (#5167). Re-check against the merged code, or remove this section if it does not ship in 8.0.0. -->
+
+### Options passed in code now consistently take precedence over the connection string
+
+When the same setting is provided in both the connection string and the `MongoClient` options object, the options object is meant to win. That already held when both sides used the same option name, but not when they used different names for the same setting (for example `passphrase` and `tlsCertificateKeyFilePassword`). In those cases the winner depended on the driver's internal ordering, and the connection string could silently override your code.
+
+The driver now applies connection string values first and options object values second, so code always has the final say.
+
+> [!IMPORTANT]
+> If you provide the same setting in both the connection string and the options object, check the list below. Configurations that use only one of the two are unaffected, except for the `maxStalenessSeconds` validation.
+
+| Option                                                                 | Change                                                                                                                                                                                                                |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `compressors`                                                          | The list from code is used as is, instead of being merged with the connection string list                                                                                                                             |
+| `authMechanismProperties`                                              | On a conflicting key, code now wins instead of the connection string                                                                                                                                                  |
+| `writeConcern`, `w`, `journal`, `j`, `fsync`, `wtimeoutMS`, `wtimeout` | A connection string value no longer overrides a code value given under a different name                                                                                                                               |
+| `readConcern`, `readConcernLevel`                                      | A connection string `readConcernLevel` no longer overwrites a code `readConcern`                                                                                                                                      |
+| `readPreference`, `readPreferenceTags`                                 | A connection string `readPreferenceTags` no longer overwrites the tags in a code `readPreference`. Connection string tags with a code `primary` mode now throw `Primary read preference cannot be combined with tags` |
+| `maxStalenessSeconds`                                                  | No longer silently dropped when the read preference is `primary`: it now throws `Primary read preference cannot be combined with maxStalenessSeconds`                                                                 |
+| `rejectUnauthorized`, `tlsAllowInvalidCertificates`, `tlsInsecure`     | A connection string `rejectUnauthorized` no longer overwrites a code `tlsAllowInvalidCertificates` or `tlsInsecure`                                                                                                   |
+| `passphrase`, `tlsCertificateKeyFilePassword`                          | A connection string `passphrase` no longer overwrites a code `tlsCertificateKeyFilePassword`                                                                                                                          |
+| `driverInfo`, `name`                                                   | A connection string `name` no longer overwrites `driverInfo.name`                                                                                                                                                     |
 
 ## 📜 Removal of deprecated functionality
 
@@ -190,11 +218,11 @@ The `new_collection` option of `Collection.rename()` and `Db.renameCollection()`
 
 ## ⚠️ ALL BREAKING CHANGES
 
-<!-- Replace this list with the "BREAKING CHANGES" section of the 8.0.0 release notes (HISTORY.md) when it is released. -->
+<!-- The list below is the BREAKING CHANGES section of the 8.0.0-alpha release notes. Replace it with the one from the 8.0.0 release notes (HISTORY.md) when it is released. -->
 
-- **NODE-7342:** make SelectServerOptions internal ([#5149](https://github.com/mongodb/node-mongodb-native/pull/5149))
-- **NODE-7332:** remove the deprecated new_collection option from rename ([#5164](https://github.com/mongodb/node-mongodb-native/pull/5164))
-- **NODE-7707:** require Node.js 22.24.0 or later ([#5165](https://github.com/mongodb/node-mongodb-native/pull/5165)) <!-- NOT MERGED YET -->
-- **NODE-7868:** remove allowUnknownIndexOptions from createIndex and createIndexes ([#5154](https://github.com/mongodb/node-mongodb-native/pull/5154)) <!-- NOT MERGED YET -->
-- **NODE-7714:** update dependencies and peer dependencies for V8 ([#5170](https://github.com/mongodb/node-mongodb-native/pull/5170)) <!-- NOT MERGED YET -->
-- **NODE-8055:** adopt the swapped direction of the bson ByteUtils UTF-8 methods ([#5153](https://github.com/mongodb/node-mongodb-native/pull/5153)) <!-- NOT MERGED YET -->
+- **NODE-7714:** update dependencies and peer dependencies for V8 ([#5170](https://github.com/mongodb/node-mongodb-native/issues/5170))
+- **NODE-7707:** require Node.js 22.24.0 or later ([#5165](https://github.com/mongodb/node-mongodb-native/issues/5165))
+- **NODE-7868:** remove allowUnknownIndexOptions from createIndex and createIndexes ([#5154](https://github.com/mongodb/node-mongodb-native/issues/5154))
+- **NODE-7332:** remove the deprecated new_collection option from rename ([#5164](https://github.com/mongodb/node-mongodb-native/issues/5164))
+- **NODE-7342:** make SelectServerOptions internal ([#5149](https://github.com/mongodb/node-mongodb-native/issues/5149))
+- **NODE-7895:** enforce programmatic preference for config opts ([#5167](https://github.com/mongodb/node-mongodb-native/issues/5167)) <!-- NOT MERGED YET -->
