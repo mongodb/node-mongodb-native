@@ -61,7 +61,7 @@ if [ "$COMPRESSOR" != "" ]; then
   fi
 fi
 
-npm install @mongodb-js/zstd
+npm install @mongodb-js/zstd@alpha
 npm install snappy
 
 export AUTH=$AUTH
