@@ -214,7 +214,7 @@ describe('Collection', function () {
     }
 
     context('when command options are supplied', () => {
-      it('enables passthrough and passes index and command options separately', async () => {
+      it('passes index and command options separately', async () => {
         const command = await captureCreateIndexes(collection =>
           collection.createIndex(
             { a: 1 },
@@ -233,22 +233,36 @@ describe('Collection', function () {
         expect(command).to.have.property('commitQuorum', 2);
         expect(command).to.not.have.property('unique');
       });
-    });
 
-    context('when command options are not supplied', () => {
-      it('disables passthrough and passes an index and command option composite', async () => {
+      it('accepts undefined index options', async () => {
         const command = await captureCreateIndexes(collection =>
-          collection.createIndex(
-            { a: 1 },
-            // @ts-expect-error: the legacy options type is closed; the unknown option is dropped at runtime
-            { unique: true, notARealIndexOption: true, commitQuorum: 2 }
-          )
+          collection.createIndex({ a: 1 }, undefined, { commitQuorum: 2 })
         );
 
         expect(command).to.have.property('commitQuorum', 2);
-        // the unknown option and the command option are kept out of the index description, and
-        // nothing `resolveOptions` injects (read preference, BSON options, ...) leaks into it
-        expect(command.indexes[0]).to.deep.equal({ unique: true, name: 'a_1', key: { a: 1 } });
+        expect(command.indexes[0]).to.not.have.property('commitQuorum');
+        expect(command.indexes[0]).to.have.property('name', 'a_1');
+      });
+    });
+
+    context('when only index options are supplied', () => {
+      it('sends them as index options and sets no command options', async () => {
+        const command = await captureCreateIndexes(collection =>
+          collection.createIndex({ a: 1 }, { unique: true, finestIndexedLevel: 15 })
+        );
+
+        expect(command.indexes[0]).to.include({ unique: true, finestIndexedLevel: 15 });
+        expect(command).to.not.have.property('unique');
+        expect(command).to.not.have.property('commitQuorum');
+      });
+    });
+
+    context('when no options are supplied', () => {
+      it('creates the index with a generated name', async () => {
+        const command = await captureCreateIndexes(collection => collection.createIndex({ a: 1 }));
+
+        expect(command.indexes).to.have.lengthOf(1);
+        expect(command.indexes[0]).to.have.property('name', 'a_1');
       });
     });
   });

@@ -296,7 +296,7 @@ describe('Collection', function () {
       const collection = await db.createCollection(
         'shouldCorrectlyCreateTTLCollectionWithIndexCreateIndex'
       );
-      await collection.createIndex({ createdAt: 1 }, { expireAfterSeconds: 1 });
+      await collection.createIndex({ createdAt: 1 }, { expireAfterSeconds: 1 }, undefined);
 
       // Insert a document with a date
       await collection.insertOne({ a: 1, createdAt: new Date() }, configuration.writeConcernMax());

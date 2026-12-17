@@ -669,9 +669,11 @@ const kOperations = new Map([
     'createIndex',
     (operation, collection, context /*, options */) => {
       const fieldOrSpec = operation.arguments.keys;
-      const options = { session: maybeSession(operation, context) };
-      if (operation.arguments.name) options.name = operation.arguments.name;
-      return collection.createIndex(fieldOrSpec, options);
+      const indexOptions = {};
+      if (operation.arguments.name) indexOptions.name = operation.arguments.name;
+      return collection.createIndex(fieldOrSpec, indexOptions, {
+        session: maybeSession(operation, context)
+      });
     }
   ],
   [

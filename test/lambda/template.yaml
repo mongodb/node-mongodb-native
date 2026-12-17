@@ -18,7 +18,7 @@ Resources:
     Properties:
       CodeUri: mongodb/
       Handler: app.lambdaHandler
-      Runtime: nodejs18.x
+      Runtime: nodejs22.x
       Environment:
         Variables:
           MONGODB_URI: !Ref MongoDbUri

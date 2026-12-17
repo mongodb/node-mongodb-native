@@ -8,6 +8,7 @@ import {
   readInt32LE,
   setUint32LE
 } from '../bson';
+import { type ZstdLibraryName } from '../deps';
 import { MongoInvalidArgumentError, MongoRuntimeError } from '../error';
 import { type ReadPreference } from '../read_preference';
 import type { ClientSession } from '../sessions';
@@ -767,6 +768,7 @@ const COMPRESSION_DETAILS_SIZE = 9; // originalOpcode + uncompressedSize, compre
 export interface OpCompressesRequestOptions {
   zlibCompressionLevel: number;
   agreedCompressor: CompressorName;
+  zstdLibrary?: ZstdLibraryName;
 }
 
 /**
@@ -782,7 +784,8 @@ export class OpCompressedRequest {
     this.command = command;
     this.options = {
       zlibCompressionLevel: options.zlibCompressionLevel,
-      agreedCompressor: options.agreedCompressor
+      agreedCompressor: options.agreedCompressor,
+      ...(options.zstdLibrary != null ? { zstdLibrary: options.zstdLibrary } : {})
     };
   }
 

@@ -275,7 +275,7 @@ describe('Client Side Encryption Functional', function () {
           Object.freeze(['0', 1] as const)
         ]);
         // @ts-expect-error: Our createIndex API does not accept readonly input
-        await collection.createIndex(indexDescription, { name: 'myIndex' });
+        await collection.createIndex(indexDescription, { name: 'myIndex' }, undefined);
         const createIndexEvent = events.find(event => !!event.command.createIndexes);
         expect(createIndexEvent).to.have.property('commandName', 'createIndexes');
         expect(createIndexEvent).to.have.nested.property('command.indexes').that.has.lengthOf(1);

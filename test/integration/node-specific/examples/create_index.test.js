@@ -36,7 +36,8 @@ describe('examples.createIndex:', function () {
       // Start createIndex example 2
       await collection.createIndex(
         { cuisine: 1, name: 1 },
-        { partialFilterExpression: { rating: { $gt: 5 } } }
+        { partialFilterExpression: { rating: { $gt: 5 } } },
+        undefined
       );
       // End createIndex example 2
     }

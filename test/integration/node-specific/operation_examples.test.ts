@@ -295,7 +295,8 @@ describe('Operations', function () {
             // Create an index on the a field
             return collection.createIndex(
               { a: 1, b: 1 },
-              { unique: true, background: true, writeConcern: { w: 1 } }
+              { unique: true, background: true },
+              { writeConcern: { w: 1 } }
             );
           })
           .then(function (indexName) {
@@ -575,7 +576,8 @@ describe('Operations', function () {
             // Create an index on the a field
             return collection.createIndex(
               { a: 1, b: 1 },
-              { unique: true, background: true, writeConcern: { w: 1 } }
+              { unique: true, background: true },
+              { writeConcern: { w: 1 } }
             );
           })
           .then(function (indexName) {
@@ -644,7 +646,8 @@ describe('Operations', function () {
             return db.createIndex(
               'ensureIndexExample1_with_promise',
               { a: 1, b: 1 },
-              { unique: true, background: true, writeConcern: { w: 1 } }
+              { unique: true, background: true },
+              { writeConcern: { w: 1 } }
             );
           })
           .then(function (indexName) {
@@ -710,7 +713,8 @@ describe('Operations', function () {
             // Create an index on the a field
             return collection.createIndex(
               { a: 1, b: 1 },
-              { unique: true, background: true, writeConcern: { w: 1 } }
+              { unique: true, background: true },
+              { writeConcern: { w: 1 } }
             );
           })
           .then(function (indexName) {
@@ -1116,12 +1120,12 @@ describe('Operations', function () {
 
         // Create a geo 2d index
         return collection
-          .createIndex({ loc: '2d' }, configuration.writeConcernMax())
+          .createIndex({ loc: '2d' }, undefined, configuration.writeConcernMax())
           .then(function (result) {
             expect(result).to.exist;
 
             // Create a simple single field index
-            return collection.createIndex({ a: 1 }, configuration.writeConcernMax());
+            return collection.createIndex({ a: 1 }, undefined, configuration.writeConcernMax());
           })
           .then(function (result) {
             expect(result).to.exist;
@@ -1172,7 +1176,7 @@ describe('Operations', function () {
 
         // Create an index on the collection
         return collection
-          .createIndex('a', configuration.writeConcernMax())
+          .createIndex('a', undefined, configuration.writeConcernMax())
           .then(function (indexName) {
             expect(indexName).to.exist;
 
@@ -1246,7 +1250,8 @@ describe('Operations', function () {
             // Create an index on the a field
             return collection.createIndex(
               { a: 1, b: 1 },
-              { unique: true, background: true, writeConcern: { w: 1 } }
+              { unique: true, background: true },
+              { writeConcern: { w: 1 } }
             );
           })
           .then(function (indexName) {
@@ -1319,7 +1324,8 @@ describe('Operations', function () {
             // Create an index on the a field
             return collection.createIndex(
               { a: 1, b: 1 },
-              { unique: true, background: true, writeConcern: { w: 1 } }
+              { unique: true, background: true },
+              { writeConcern: { w: 1 } }
             );
           })
           .then(function (indexName) {
@@ -1840,7 +1846,8 @@ describe('Operations', function () {
             // Create an index on the a field
             return collection.createIndex(
               { a: 1, b: 1 },
-              { unique: true, background: true, writeConcern: { w: 1 } }
+              { unique: true, background: true },
+              { writeConcern: { w: 1 } }
             );
           })
           .then(function (indexName) {
@@ -1848,7 +1855,8 @@ describe('Operations', function () {
             // Create an additional index
             return collection.createIndex(
               { c: 1 },
-              { unique: true, background: true, sparse: true, writeConcern: { w: 1 } }
+              { unique: true, background: true, sparse: true },
+              { writeConcern: { w: 1 } }
             );
           })
           .then(function (indexName) {
@@ -2310,7 +2318,8 @@ describe('Operations', function () {
             return db.createIndex(
               'more_complex_index_test_with_promise',
               { a: 1, b: 1 },
-              { unique: true, background: true, writeConcern: { w: 1 } }
+              { unique: true, background: true },
+              { writeConcern: { w: 1 } }
             );
           })
           .then(function (indexName) {
@@ -2379,7 +2388,8 @@ describe('Operations', function () {
             return db.createIndex(
               'more_complex_ensure_index_db_test_with_promise',
               { a: 1, b: 1 },
-              { unique: true, background: true, writeConcern: { w: 1 } }
+              { unique: true, background: true },
+              { writeConcern: { w: 1 } }
             );
           })
           .then(function (indexName) {
