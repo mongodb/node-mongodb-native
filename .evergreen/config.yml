@@ -1051,7 +1051,7 @@ tasks:
       - name: run-lint-checks
         variant: lint
         patch_optional: true
-  - name: test-bson-latest-driver-7.0.0-unit-tests
+  - name: test-bson-latest-driver-8.0.0-alpha-unit-tests
     commands:
       - command: expansions.update
         type: setup
@@ -1061,7 +1061,7 @@ tasks:
       - func: install dependencies
       - func: switch source
         vars:
-          SOURCE_REV: refs/tags/v7.0.0
+          SOURCE_REV: refs/tags/v8.0.0-alpha
       - func: install package
         vars:
           PACKAGE: https://github.com/mongodb/js-bson#HEAD
@@ -1071,7 +1071,7 @@ tasks:
       - name: run-lint-checks
         variant: lint
         patch_optional: true
-  - name: test-bson-latest-driver-7.0.0-server-tests
+  - name: test-bson-latest-driver-8.0.0-alpha-server-tests
     tags:
       - v8.0-perf
       - server
@@ -1090,7 +1090,7 @@ tasks:
       - func: run mongodb
       - func: switch source
         vars:
-          SOURCE_REV: refs/tags/v7.0.0
+          SOURCE_REV: refs/tags/v8.0.0-alpha
       - func: install package
         vars:
           PACKAGE: https://github.com/mongodb/js-bson#HEAD
@@ -1100,7 +1100,7 @@ tasks:
       - name: run-lint-checks
         variant: lint
         patch_optional: true
-  - name: test-bson-latest-driver-7.0.0-replica_set-tests
+  - name: test-bson-latest-driver-8.0.0-alpha-replica_set-tests
     tags:
       - v8.0-perf
       - replica_set
@@ -1119,7 +1119,7 @@ tasks:
       - func: run mongodb
       - func: switch source
         vars:
-          SOURCE_REV: refs/tags/v7.0.0
+          SOURCE_REV: refs/tags/v8.0.0-alpha
       - func: install package
         vars:
           PACKAGE: https://github.com/mongodb/js-bson#HEAD
@@ -1129,7 +1129,7 @@ tasks:
       - name: run-lint-checks
         variant: lint
         patch_optional: true
-  - name: test-bson-latest-driver-7.0.0-sharded_cluster-tests
+  - name: test-bson-latest-driver-8.0.0-alpha-sharded_cluster-tests
     tags:
       - v8.0-perf
       - sharded_cluster
@@ -1148,7 +1148,7 @@ tasks:
       - func: run mongodb
       - func: switch source
         vars:
-          SOURCE_REV: refs/tags/v7.0.0
+          SOURCE_REV: refs/tags/v8.0.0-alpha
       - func: install package
         vars:
           PACKAGE: https://github.com/mongodb/js-bson#HEAD
@@ -4223,10 +4223,10 @@ buildvariants:
     tags:
       - bson-compat
     tasks:
-      - test-bson-latest-driver-7.0.0-unit-tests
-      - test-bson-latest-driver-7.0.0-server-tests
-      - test-bson-latest-driver-7.0.0-replica_set-tests
-      - test-bson-latest-driver-7.0.0-sharded_cluster-tests
+      - test-bson-latest-driver-8.0.0-alpha-unit-tests
+      - test-bson-latest-driver-8.0.0-alpha-server-tests
+      - test-bson-latest-driver-8.0.0-alpha-replica_set-tests
+      - test-bson-latest-driver-8.0.0-alpha-sharded_cluster-tests
   - name: rhel80-large-jod
     display_name: rhel8 Node22.24.0
     run_on: rhel80-large
