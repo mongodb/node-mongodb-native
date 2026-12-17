@@ -12,7 +12,7 @@ export class Plain extends AuthProvider {
 
     const { username, password } = credentials;
 
-    const payload = new Binary(ByteUtils.fromUTF8(`\x00${username}\x00${password}`));
+    const payload = new Binary(ByteUtils.toUTF8(`\x00${username}\x00${password}`));
     const command = {
       saslStart: 1,
       mechanism: 'PLAIN',
