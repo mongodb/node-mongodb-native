@@ -9,6 +9,28 @@ import * as esbuild from 'esbuild';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.join(__dirname, '..');
 
+// The driver's Node.js footprint. Any other built-in import fails the bundle (and so every
+// bundled/nodeless test run) before tests start. Shrink freely, grow only deliberately.
+const ALLOWED_NODE_BUILTINS = new Set([
+  'child_process',
+  'crypto', // NODE-7424: runtime require for SCRAM-SHA-1
+  'dns',
+  'events',
+  'fs',
+  'fs/promises',
+  'http',
+  'net',
+  'os',
+  'process',
+  'stream',
+  'timers',
+  'timers/promises',
+  'tls',
+  'url',
+  'util',
+  'zlib'
+]);
+
 const outdir = path.join(rootDir, 'test/tools/runner/bundle/');
 await fs.rm(outdir, { recursive: true, force: true });
 
@@ -34,12 +56,17 @@ await esbuild.build({
   ],
   plugins: [
     {
-      name: 'externalize-node-builtins',
+      name: 'externalize-allowed-node-builtins',
       setup(build) {
+        // Runs before esbuild's own resolution, so an npm package sharing a built-in's name
+        // (e.g. `string_decoder`, `buffer`) cannot silently satisfy the import.
         build.onResolve({ filter: /.*/ }, args => {
-          if (isBuiltin(args.path)) {
-            return { path: args.path, external: true };
-          }
+          if (!isBuiltin(args.path)) return;
+          const name = args.path.replace(/^node:/, '');
+          if (ALLOWED_NODE_BUILTINS.has(name)) return { path: args.path, external: true };
+          return {
+            errors: [{ text: `Node.js built-in '${args.path}' is not in ALLOWED_NODE_BUILTINS` }]
+          };
         });
       }
     }
