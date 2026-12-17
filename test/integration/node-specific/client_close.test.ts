@@ -898,4 +898,58 @@ describe('MongoClient.close() Integration', () => {
       });
     });
   });
+
+  describe('NODE-7995: heartbeats after close() rejects', () => {
+    const heartbeatFrequencyMS = 250;
+    let client: MongoClient;
+
+    beforeEach(function () {
+      client = this.configuration.newClient({}, { heartbeatFrequencyMS });
+    });
+
+    afterEach(async function () {
+      await client?.close().catch(() => null);
+    });
+
+    async function expectNoHeartbeatsAfterRejectedClose(client: MongoClient, error: Error) {
+      const topology = client.topology;
+      expect(topology).to.exist;
+      // Make sure monitoring is running before closing.
+      await events.once(client, 'serverHeartbeatStarted');
+
+      const thrown = await client.close().catch(error => error);
+      expect(thrown).to.equal(error);
+
+      let heartbeatsAfterClose = 0;
+      client.on('serverHeartbeatStarted', () => {
+        heartbeatsAfterClose++;
+      });
+      // Wait for several heartbeat intervals.
+      await sleep(heartbeatFrequencyMS * 6);
+      expect(heartbeatsAfterClose).to.equal(0);
+      expect(topology?.s.state).to.equal('closed');
+    }
+
+    it("stops heartbeats when close() rejects because a session 'ended' listener throws", async function () {
+      await client.connect();
+      const error = new Error("'ended' listener failed");
+      const session = client.startSession();
+      session.on('ended', () => {
+        throw error;
+      });
+
+      await expectNoHeartbeatsAfterRejectedClose(client, error);
+    });
+
+    it("stops heartbeats when close() rejects because a cursor 'close' listener throws", async function () {
+      await client.connect();
+      const error = new Error("'close' listener failed");
+      const cursor = client.db('test').collection('test').find();
+      cursor.on('close', () => {
+        throw error;
+      });
+
+      await expectNoHeartbeatsAfterRejectedClose(client, error);
+    });
+  });
 });

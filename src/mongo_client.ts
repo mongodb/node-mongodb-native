@@ -792,6 +792,9 @@ export class MongoClient extends TypedEventEmitter<MongoClientEvents> implements
    * After the close method completes there should be no MongoClient related resources [ref-ed in Node.js' event loop](https://docs.libuv.org/en/v1.x/handle.html#reference-counting).
    * This should allow Node.js to exit gracefully if MongoClient resources were the only active handles in the event loop.
    *
+   * If one of the cleanup steps fails, the remaining steps are still attempted so that the client's
+   * resources are released, and `close()` then rejects with the first error encountered.
+   *
    * @param _force - currently an unused flag that has no effect. Defaults to `false`.
    */
   async close(_force = false): Promise<void> {
@@ -818,39 +821,66 @@ export class MongoClient extends TypedEventEmitter<MongoClientEvents> implements
       writable: false
     });
 
-    this.topology?.closeCheckedOutConnections();
+    // A failure in one cleanup step must not stop the remaining steps from running,
+    // otherwise the server monitors and connection pools are left open (NODE-7995).
+    // The first error is rethrown once every step has been attempted.
+    const errors: unknown[] = [];
+
+    try {
+      this.topology?.closeCheckedOutConnections();
+    } catch (error) {
+      errors.push(error);
+    }
 
     const activeCursorCloses = Array.from(this.s.activeCursors, cursor => cursor.close());
     this.s.activeCursors.clear();
 
-    await Promise.all(activeCursorCloses);
+    for (const result of await Promise.allSettled(activeCursorCloses)) {
+      if (result.status === 'rejected') errors.push(result.reason);
+    }
 
     const activeSessionEnds = Array.from(this.s.activeSessions, session => session.endSession());
     this.s.activeSessions.clear();
 
-    await Promise.all(activeSessionEnds);
-
-    if (this.topology == null) {
-      return;
+    for (const result of await Promise.allSettled(activeSessionEnds)) {
+      if (result.status === 'rejected') errors.push(result.reason);
     }
 
-    const supportsSessions =
-      this.topology.description.type === TopologyType.LoadBalanced ||
-      this.topology.description.logicalSessionTimeoutMinutes != null;
+    if (this.topology != null) {
+      const supportsSessions =
+        this.topology.description.type === TopologyType.LoadBalanced ||
+        this.topology.description.logicalSessionTimeoutMinutes != null;
 
-    if (supportsSessions) {
-      await endSessions(this, this.topology);
+      if (supportsSessions) {
+        try {
+          await endSessions(this, this.topology);
+        } catch (error) {
+          errors.push(error);
+        }
+      }
+
+      // clear out references to old topology
+      const topology = this.topology;
+      this.topology = undefined;
+
+      try {
+        topology.close();
+      } catch (error) {
+        errors.push(error);
+      }
+
+      const { encrypter } = this.options;
+      if (encrypter) {
+        try {
+          await encrypter.close(this);
+        } catch (error) {
+          errors.push(error);
+        }
+      }
     }
 
-    // clear out references to old topology
-    const topology = this.topology;
-    this.topology = undefined;
-
-    topology.close();
-
-    const { encrypter } = this.options;
-    if (encrypter) {
-      await encrypter.close(this);
+    if (errors.length !== 0) {
+      throw errors[0];
     }
 
     async function endSessions(
