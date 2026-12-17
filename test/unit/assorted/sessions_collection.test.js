@@ -18,7 +18,7 @@ describe('Sessions - unit/sessions', function () {
 
     it('should include `afterClusterTime` in read command with causal consistency', function () {
       let findCommand;
-      let insertOperationTime = Timestamp.fromNumber(Date.now());
+      let insertOperationTime = new Timestamp({ t: Math.floor(Date.now() / 1000), i: 1 });
       test.server.setMessageHandler(request => {
         const doc = request.document;
         if (isHello(doc)) {

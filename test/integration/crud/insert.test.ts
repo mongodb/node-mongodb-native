@@ -315,12 +315,13 @@ describe('crud - insert', function () {
       const db = client.db(configuration.db);
       const collection = db.collection('test_insert_and_query_timestamp');
       await collection.insertOne(
-        { i: Timestamp.fromNumber(100), j: Long.fromNumber(200) },
+        { i: new Timestamp({ t: 0, i: 100 }), j: Long.fromNumber(200) },
         configuration.writeConcernMax()
       );
       const findResult = await collection.findOne({});
       expect(findResult.i._bsontype).equals('Timestamp');
-      expect(findResult.i.toInt()).to.equal(100);
+      expect(findResult.i.t).to.equal(0);
+      expect(findResult.i.i).to.equal(100);
       expect(findResult.j.toString()).to.equal('200');
     });
 

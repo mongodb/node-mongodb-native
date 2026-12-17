@@ -202,6 +202,14 @@ describe('class OnDemandDocument', () => {
       expect(document.get('timestamp', BSONType.timestamp, true)).to.deep.equal(input.timestamp);
     });
 
+    it('supports returning a timestamp with t above the int32 max', () => {
+      const timestamp = new Timestamp({ t: 0x8000_0000, i: 0xffff_ffff });
+      const documentWithLargeTimestamp = new OnDemandDocument(BSON.serialize({ timestamp }));
+      expect(documentWithLargeTimestamp.get('timestamp', BSONType.timestamp, true)).to.deep.equal(
+        timestamp
+      );
+    });
+
     it('supports returning binData', () => {
       expect(document.get('binData', BSONType.binData, true)).to.deep.equal(input.binData);
     });
