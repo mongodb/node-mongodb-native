@@ -169,7 +169,7 @@ export type AnyClientBulkWriteModel<TSchema extends Document> =
  * }
  *
  * const model: ClientBulkWriteModel<MongoDBSchemas> = {
- *   namespace: 'db.books'
+ *   namespace: 'db.books',
  *   name: 'insertOne',
  *   document: { title: 'Practical MongoDB Aggregations', authorName: 3 } // error `authorName` cannot be number
  * };

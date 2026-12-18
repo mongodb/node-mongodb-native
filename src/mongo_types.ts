@@ -510,7 +510,7 @@ export type Abortable = {
    * try {
    *   const res = await fetch('...', { signal });
    *   await collection.findOne(await res.json(), { signal });
-   * catch (error) {
+   * } catch (error) {
    *   if (error === signal.reason) {
    *     // signal abort error handling
    *   }
