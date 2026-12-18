@@ -1105,7 +1105,7 @@ tasks:
           args:
             - .evergreen/run-search-index-management-tests.sh
 
-  - name: test-bson-latest-driver-7.0.0-unit-tests
+  - name: test-bson-latest-driver-8.0.0-unit-tests
     commands:
       - command: expansions.update
         type: setup
@@ -1115,16 +1115,16 @@ tasks:
       - func: install dependencies
       - func: switch source
         vars:
-          SOURCE_REV: refs/tags/v7.0.0
+          SOURCE_REV: refs/tags/v8.0.0
       - func: install package
         vars:
           PACKAGE: https://github.com/mongodb/js-bson#HEAD
       - func: log state
       - func: run unit tests
 
-  - name: test-bson-latest-driver-7.0.0-server-tests
+  - name: test-bson-latest-driver-8.0.0-server-tests
     tags:
-      - "v8.0-perf"
+      - "8.0.40"
       - server
     commands:
       - command: expansions.update
@@ -1133,7 +1133,7 @@ tasks:
           updates:
             # Pinned on purpose, and paired with SOURCE_REV below -- see "switch source".
             # Bump this together with SOURCE_REV, not on its own.
-            - { key: VERSION, value: "v8.0-perf" }
+            - { key: VERSION, value: "8.0.40" }
             - { key: TOPOLOGY, value: server }
             - { key: AUTH, value: auth }
             - { key: SSL, value: nossl }
@@ -1143,16 +1143,16 @@ tasks:
       - func: run mongodb
       - func: switch source
         vars:
-          SOURCE_REV: refs/tags/v7.0.0
+          SOURCE_REV: refs/tags/v8.0.0
       - func: install package
         vars:
           PACKAGE: https://github.com/mongodb/js-bson#HEAD
       - func: log state
       - func: run tests
 
-  - name: test-bson-latest-driver-7.0.0-replica_set-tests
+  - name: test-bson-latest-driver-8.0.0-replica_set-tests
     tags:
-      - "v8.0-perf"
+      - "8.0.40"
       - replica_set
     commands:
       - command: expansions.update
@@ -1161,7 +1161,7 @@ tasks:
           updates:
             # Pinned on purpose, and paired with SOURCE_REV below -- see "switch source".
             # Bump this together with SOURCE_REV, not on its own.
-            - { key: VERSION, value: "v8.0-perf" }
+            - { key: VERSION, value: "8.0.40" }
             - { key: TOPOLOGY, value: replica_set }
             - { key: AUTH, value: auth }
             - { key: SSL, value: nossl }
@@ -1171,16 +1171,16 @@ tasks:
       - func: run mongodb
       - func: switch source
         vars:
-          SOURCE_REV: refs/tags/v7.0.0
+          SOURCE_REV: refs/tags/v8.0.0
       - func: install package
         vars:
           PACKAGE: https://github.com/mongodb/js-bson#HEAD
       - func: log state
       - func: run tests
 
-  - name: test-bson-latest-driver-7.0.0-sharded_cluster-tests
+  - name: test-bson-latest-driver-8.0.0-sharded_cluster-tests
     tags:
-      - "v8.0-perf"
+      - "8.0.40"
       - sharded_cluster
     commands:
       - command: expansions.update
@@ -1189,7 +1189,7 @@ tasks:
           updates:
             # Pinned on purpose, and paired with SOURCE_REV below -- see "switch source".
             # Bump this together with SOURCE_REV, not on its own.
-            - { key: VERSION, value: "v8.0-perf" }
+            - { key: VERSION, value: "8.0.40" }
             - { key: TOPOLOGY, value: sharded_cluster }
             - { key: AUTH, value: auth }
             - { key: SSL, value: nossl }
@@ -1199,7 +1199,7 @@ tasks:
       - func: run mongodb
       - func: switch source
         vars:
-          SOURCE_REV: refs/tags/v7.0.0
+          SOURCE_REV: refs/tags/v8.0.0
       - func: install package
         vars:
           PACKAGE: https://github.com/mongodb/js-bson#HEAD
@@ -1494,7 +1494,7 @@ buildvariants:
     run_on: rhel80-large
     tags: ["bson-compat"]
     tasks:
-      - test-bson-latest-driver-7.0.0-unit-tests
-      - test-bson-latest-driver-7.0.0-server-tests
-      - test-bson-latest-driver-7.0.0-replica_set-tests
-      - test-bson-latest-driver-7.0.0-sharded_cluster-tests
+      - test-bson-latest-driver-8.0.0-unit-tests
+      - test-bson-latest-driver-8.0.0-server-tests
+      - test-bson-latest-driver-8.0.0-replica_set-tests
+      - test-bson-latest-driver-8.0.0-sharded_cluster-tests
