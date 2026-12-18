@@ -64,7 +64,7 @@ jobs:
       # only used for mongodb-client-encryption
       - name: Augment SBOM and copy to release assets
         if: ${{ '' != '' }}
-        uses: mongodb-labs/drivers-github-tools/sbom@99b1cbd729bc83bf7fc74e1b2a97fffad3d65d7b # v3.1.1
+        uses: mongodb-labs/drivers-github-tools/sbom@034ec34103f5a8080e19e09af25f0f6b7597bf8a # v3.2.0
         with:
           silk_asset_group: ''
           sbom_file_name: sbom.json
