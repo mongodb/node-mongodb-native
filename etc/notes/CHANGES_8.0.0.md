@@ -1,10 +1,3 @@
-<!--
-  DRAFT (NODE-7841). Built from the Release Highlight sections of the V8 PRs, as of 8.0.0-alpha.
-  The only section for a PR that is still open is the one marked "NOT MERGED YET" (NODE-7895, #5167):
-  keep it if #5167 ships in 8.0.0, remove it (and its Contents and breaking-changes entries) if it does not.
-  Before the 8.0.0 release: remove this comment and the marker, and replace the ALL BREAKING CHANGES list with the 8.0.0 release notes.
--->
-
 # Changes in the MongoDB Node.js Driver v8
 
 ## About
@@ -33,7 +26,6 @@ The main focus of this release was keeping up with the Node.js runtime, a strict
   - [Other BSON changes](#other-bson-changes)
 - [💥 Misc breaking improvements](#-misc-breaking-improvements)
   - [Index options are no longer filtered by the driver, `allowUnknownIndexOptions` is removed](#index-options-are-no-longer-filtered-by-the-driver-allowunknownindexoptions-is-removed)
-  - [Options passed in code now consistently take precedence over the connection string](#options-passed-in-code-now-consistently-take-precedence-over-the-connection-string)
 - [📜 Removal of deprecated functionality](#-removal-of-deprecated-functionality)
   - [`new_collection` is removed from `RenameOptions`](#new_collection-is-removed-from-renameoptions)
   - [`SelectServerOptions` is now internal](#selectserveroptions-is-now-internal)
@@ -204,29 +196,6 @@ Index options accept any field, so the compiler does not catch command options s
 
 `CreateIndexesOptions` now holds only command options, like `CreateIndexOptions`, and no longer accepts index options. The third parameter of `createIndexes` (`allowUnknownIndexOptions`) is removed as well.
 
-<!-- NOT MERGED YET: NODE-7895 (#5167). Re-check against the merged code, or remove this section if it does not ship in 8.0.0. -->
-
-### Options passed in code now consistently take precedence over the connection string
-
-When the same setting is provided in both the connection string and the `MongoClient` options object, the options object is meant to win. That already held when both sides used the same option name, but not when they used different names for the same setting (for example `passphrase` and `tlsCertificateKeyFilePassword`). In those cases the winner depended on the driver's internal ordering, and the connection string could silently override your code.
-
-The driver now applies connection string values first and options object values second, so code always has the final say.
-
-> [!IMPORTANT]
-> If you provide the same setting in both the connection string and the options object, check the list below. Configurations that use only one of the two are unaffected, except for the `maxStalenessSeconds` validation.
-
-| Option                                                                 | Change                                                                                                                                                                                                                |
-| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `compressors`                                                          | The list from code is used as is, instead of being merged with the connection string list                                                                                                                             |
-| `authMechanismProperties`                                              | On a conflicting key, code now wins instead of the connection string                                                                                                                                                  |
-| `writeConcern`, `w`, `journal`, `j`, `fsync`, `wtimeoutMS`, `wtimeout` | A connection string value no longer overrides a code value given under a different name                                                                                                                               |
-| `readConcern`, `readConcernLevel`                                      | A connection string `readConcernLevel` no longer overwrites a code `readConcern`                                                                                                                                      |
-| `readPreference`, `readPreferenceTags`                                 | A connection string `readPreferenceTags` no longer overwrites the tags in a code `readPreference`. Connection string tags with a code `primary` mode now throw `Primary read preference cannot be combined with tags` |
-| `maxStalenessSeconds`                                                  | No longer silently dropped when the read preference is `primary`: it now throws `Primary read preference cannot be combined with maxStalenessSeconds`                                                                 |
-| `rejectUnauthorized`, `tlsAllowInvalidCertificates`, `tlsInsecure`     | A connection string `rejectUnauthorized` no longer overwrites a code `tlsAllowInvalidCertificates` or `tlsInsecure`                                                                                                   |
-| `passphrase`, `tlsCertificateKeyFilePassword`                          | A connection string `passphrase` no longer overwrites a code `tlsCertificateKeyFilePassword`                                                                                                                          |
-| `driverInfo`, `name`                                                   | A connection string `name` no longer overwrites `driverInfo.name`                                                                                                                                                     |
-
 ## 📜 Removal of deprecated functionality
 
 ### `new_collection` is removed from `RenameOptions`
@@ -239,11 +208,8 @@ The `new_collection` option of `Collection.rename()` and `Db.renameCollection()`
 
 ## ⚠️ ALL BREAKING CHANGES
 
-<!-- The list below is the BREAKING CHANGES section of the 8.0.0-alpha release notes. Replace it with the one from the 8.0.0 release notes (HISTORY.md) when it is released. -->
-
 - **NODE-7714:** update dependencies and peer dependencies for V8 ([#5170](https://github.com/mongodb/node-mongodb-native/issues/5170))
 - **NODE-7707:** require Node.js 22.24.0 or later ([#5165](https://github.com/mongodb/node-mongodb-native/issues/5165))
 - **NODE-7868:** remove allowUnknownIndexOptions from createIndex and createIndexes ([#5154](https://github.com/mongodb/node-mongodb-native/issues/5154))
 - **NODE-7332:** remove the deprecated new_collection option from rename ([#5164](https://github.com/mongodb/node-mongodb-native/issues/5164))
 - **NODE-7342:** make SelectServerOptions internal ([#5149](https://github.com/mongodb/node-mongodb-native/issues/5149))
-- **NODE-7895:** enforce programmatic preference for config opts ([#5167](https://github.com/mongodb/node-mongodb-native/issues/5167)) <!-- NOT MERGED YET -->
