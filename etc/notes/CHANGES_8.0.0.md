@@ -171,7 +171,7 @@ await collection.createIndex({ a: 1 }, { unique: true }, { commitQuorum: 2 });
 await db.createIndex('coll', { a: 1 }, { unique: true }, { commitQuorum: 2 });
 ```
 
-If your code builds one combined options object, split it before the call. Command options configure the `createIndexes` command itself: `commitQuorum`, `writeConcern`, `maxTimeMS`, `comment`, `session` and `readPreference` are the ones you are likely to pass. Everything else is an index option.
+If your code builds one combined options object, split it before the call. Command options configure the `createIndexes` command itself. The example below moves the ones you are most likely to pass: `commitQuorum`, `writeConcern`, `maxTimeMS`, `comment`, `session` and `readPreference`.
 
 ```ts
 // before (driver v7)
@@ -190,7 +190,7 @@ await collection.createIndex(spec, indexOptions, {
 });
 ```
 
-If you are not sure on which side an option belongs, the fields of the `CreateIndexOptions` type are the command options.
+That list is not complete. Every field of the `CreateIndexOptions` type is a command option, including the serialization options such as `ignoreUndefined` and `serializeFunctions`, so move any of those to the third parameter as well. Fields that are not part of `CreateIndexOptions` are index options.
 
 Index options accept any field, so the compiler does not catch command options such as `writeConcern`, `maxTimeMS`, `commitQuorum` or `comment` left in the second parameter. The server rejects them with an `InvalidIndexSpecificationOption` error.
 
