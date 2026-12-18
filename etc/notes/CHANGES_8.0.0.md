@@ -179,6 +179,27 @@ await collection.createIndex({ a: 1 }, { unique: true }, { commitQuorum: 2 });
 await db.createIndex('coll', { a: 1 }, { unique: true }, { commitQuorum: 2 });
 ```
 
+If your code builds one combined options object, split it before the call. Command options configure the `createIndexes` command itself: `commitQuorum`, `writeConcern`, `maxTimeMS`, `comment`, `session` and `readPreference` are the ones you are likely to pass. Everything else is an index option.
+
+```ts
+// before (driver 7)
+await collection.createIndex(spec, combinedOptions);
+
+// after (driver 8)
+const { commitQuorum, writeConcern, maxTimeMS, comment, session, readPreference, ...indexOptions } =
+  combinedOptions;
+await collection.createIndex(spec, indexOptions, {
+  commitQuorum,
+  writeConcern,
+  maxTimeMS,
+  comment,
+  session,
+  readPreference
+});
+```
+
+If you are not sure on which side an option belongs, the fields of the `CreateIndexOptions` type are the command options.
+
 Index options accept any field, so the compiler does not catch command options such as `writeConcern`, `maxTimeMS`, `commitQuorum` or `comment` left in the second parameter. The server rejects them with an `InvalidIndexSpecificationOption` error.
 
 `CreateIndexesOptions` now holds only command options, like `CreateIndexOptions`, and no longer accepts index options. The third parameter of `createIndexes` (`allowUnknownIndexOptions`) is removed as well.
