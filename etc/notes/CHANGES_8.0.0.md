@@ -111,7 +111,7 @@ Long.fromString('9223372036854775808'); // driver v7: wraps to the minimum, driv
 
 `Int32` only accepts plain decimal integer strings, so `'1e3'` and `'1.0'` throw too. `Long.fromString` is now what `Long.fromStringStrict` was, and `Long.fromStringStrict` is removed. `Double` still accepts `'NaN'`, `'Infinity'` and `'-Infinity'`.
 
-If you relied on the old lenient behavior, convert the string yourself first. For `Int32` and `Double`, pass `Number(value)`. For `Long`, use `Long.fromNumber(Number(value))`, which is exact up to `Number.MAX_SAFE_INTEGER`, or `Long.fromBigInt(BigInt(value))`, which keeps every digit but throws on malformed input.
+If you relied on the old lenient behavior, convert the string yourself first. For `Int32` and `Double`, pass `Number(value)`. For `Long`, use `Long.fromNumber(Number(value))`, which is exact up to `Number.MAX_SAFE_INTEGER`, or `Long.fromBigInt(BigInt(value))`, which keeps every digit of a value in the signed 64 bit range and throws on malformed input. Neither rejects a value outside that range: `Long.fromBigInt` wraps it around and `Long.fromNumber` clamps it to the largest or smallest `Long`.
 
 ### `DBRef` keeps dots in the collection name
 
