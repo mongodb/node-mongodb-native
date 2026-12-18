@@ -1073,14 +1073,14 @@ tasks:
         patch_optional: true
   - name: test-bson-latest-driver-8.0.0-server-tests
     tags:
-      - 8.0.32
+      - 8.0.40
       - server
     commands:
       - command: expansions.update
         type: setup
         params:
           updates:
-            - {key: VERSION, value: 8.0.32}
+            - {key: VERSION, value: 8.0.40}
             - {key: TOPOLOGY, value: server}
             - {key: AUTH, value: auth}
             - {key: SSL, value: nossl}
@@ -1102,14 +1102,14 @@ tasks:
         patch_optional: true
   - name: test-bson-latest-driver-8.0.0-replica_set-tests
     tags:
-      - 8.0.32
+      - 8.0.40
       - replica_set
     commands:
       - command: expansions.update
         type: setup
         params:
           updates:
-            - {key: VERSION, value: 8.0.32}
+            - {key: VERSION, value: 8.0.40}
             - {key: TOPOLOGY, value: replica_set}
             - {key: AUTH, value: auth}
             - {key: SSL, value: nossl}
@@ -1131,14 +1131,14 @@ tasks:
         patch_optional: true
   - name: test-bson-latest-driver-8.0.0-sharded_cluster-tests
     tags:
-      - 8.0.32
+      - 8.0.40
       - sharded_cluster
     commands:
       - command: expansions.update
         type: setup
         params:
           updates:
-            - {key: VERSION, value: 8.0.32}
+            - {key: VERSION, value: 8.0.40}
             - {key: TOPOLOGY, value: sharded_cluster}
             - {key: AUTH, value: auth}
             - {key: SSL, value: nossl}
