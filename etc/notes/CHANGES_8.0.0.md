@@ -80,8 +80,8 @@ Documents that contain a JavaScript `Symbol` value now throw a `BSONError` when 
 
 ```ts
 await collection.insertOne({ _id: Symbol('abc') });
-// driver 7: the _id field was left out, the server generated its own _id, and insertedId did not match it
-// driver 8: throws a BSONError
+// driver v7: the _id field was left out, the server generated its own _id, and insertedId did not match it
+// driver v8: throws a BSONError
 ```
 
 A JavaScript `Symbol` cannot be represented in BSON. If you want a BSON symbol, create it with `new BSONSymbol('abc')`. Functions are not affected: they are still skipped unless `serializeFunctions` is set.
@@ -90,7 +90,7 @@ A JavaScript `Symbol` cannot be represented in BSON. If you want a BSON symbol, 
 
 A BSON `Timestamp` is a pair of two unsigned 32 bit values: `t` (seconds since the Unix epoch) and `i` (an increment). It no longer extends `Long`, so the 64 bit integer methods it inherited are removed. They were deprecated in bson 7.3.0. This affects every `Timestamp` the driver returns, such as `operationTime`, `clusterTime` and change stream `clusterTime` values.
 
-| driver 7 (deprecated)     | driver 8                                     |
+| driver v7 (deprecated)    | driver v8                                    |
 | ------------------------- | -------------------------------------------- |
 | `ts.getHighBits()`        | `ts.t`                                       |
 | `ts.getLowBits()`         | `ts.i`                                       |
@@ -103,10 +103,10 @@ A BSON `Timestamp` is a pair of two unsigned 32 bit values: `t` (seconds since t
 `new Int32(string)`, `new Double(string)`, `new Long(string)` and `Long.fromString()` now throw a `BSONError` when the string is not a valid number, instead of coercing it:
 
 ```ts
-new Int32('abc'); // driver 7: Int32 { value: 0 }, driver 8: throws
-new Double('abc'); // driver 7: Double { value: NaN }, driver 8: throws
-Long.fromString('1234xxx5'); // driver 7: 1234, driver 8: throws
-Long.fromString('9223372036854775808'); // driver 7: wraps to the minimum, driver 8: throws
+new Int32('abc'); // driver v7: Int32 { value: 0 }, driver v8: throws
+new Double('abc'); // driver v7: Double { value: NaN }, driver v8: throws
+Long.fromString('1234xxx5'); // driver v7: 1234, driver v8: throws
+Long.fromString('9223372036854775808'); // driver v7: wraps to the minimum, driver v8: throws
 ```
 
 `Int32` only accepts plain decimal integer strings, so `'1e3'` and `'1.0'` throw too. `Long.fromString` is now what `Long.fromStringStrict` was, and `Long.fromStringStrict` is removed. `Double` still accepts `'NaN'`, `'Infinity'` and `'-Infinity'`.
@@ -119,8 +119,8 @@ If you relied on the old lenient behavior, convert the string yourself first. Fo
 
 ```ts
 new DBRef('foo.bar', id);
-// driver 7: DBRef { collection: 'bar', db: 'foo' }
-// driver 8: DBRef { collection: 'foo.bar', db: undefined }
+// driver v7: DBRef { collection: 'bar', db: 'foo' }
+// driver v8: DBRef { collection: 'foo.bar', db: undefined }
 ```
 
 This also applies to DBRefs read from the server: a stored `{ $ref: 'foo.bar', $id: ... }` now reads back with `collection: 'foo.bar'`. If you relied on the old behavior to set the database, pass it as the third argument: `new DBRef('bar', id, 'foo')`.
@@ -139,11 +139,11 @@ bin.put(1);
 bin.put(2);
 bin.put(3);
 EJSON.stringify(bin);
-// driver 7: {"$binary":{"base64":"AQIDAAAA…AAA=","subType":"00"}} (256 bytes)
-// driver 8: {"$binary":{"base64":"AQID","subType":"00"}} (3 bytes)
+// driver v7: {"$binary":{"base64":"AQIDAAAA…AAA=","subType":"00"}} (256 bytes)
+// driver v8: {"$binary":{"base64":"AQID","subType":"00"}} (3 bytes)
 ```
 
-A `Binary` read from the server, parsed from Extended JSON or created from a `Uint8Array` is not affected. If you compare EJSON output produced by driver 7 and driver 8 for such values, expect them to differ.
+A `Binary` read from the server, parsed from Extended JSON or created from a `Uint8Array` is not affected. If you compare EJSON output produced by driver v7 and driver v8 for such values, expect them to differ.
 
 ### Other BSON changes
 
@@ -159,14 +159,14 @@ A `Binary` read from the server, parsed from Extended JSON or created from a `Ui
 
 This means an option that was silently ignored before, for example a typo or a leftover, is now rejected by the server with an error. Options the server supports but the driver does not know about yet (like `prepareUnique`) now work without any flag.
 
-`collection.createIndex` and `db.createIndex` take index options and command options as two separate, optional parameters, and the second parameter now holds index options only. For `collection.createIndex` this removes the deprecated two-parameter form that mixed both in one object; the three-parameter form is already available in driver 7. `db.createIndex`, which only had the combined form, now has the same three-parameter signature:
+`collection.createIndex` and `db.createIndex` take index options and command options as two separate, optional parameters, and the second parameter now holds index options only. For `collection.createIndex` this removes the deprecated two-parameter form that mixed both in one object; the three-parameter form is already available in driver v7. `db.createIndex`, which only had the combined form, now has the same three-parameter signature:
 
 ```ts
-// before (driver 7)
+// before (driver v7)
 await collection.createIndex({ a: 1 }, { unique: true, commitQuorum: 2 });
 await db.createIndex('coll', { a: 1 }, { unique: true, commitQuorum: 2 });
 
-// after (driver 8)
+// after (driver v8)
 await collection.createIndex({ a: 1 }, { unique: true }, { commitQuorum: 2 });
 await db.createIndex('coll', { a: 1 }, { unique: true }, { commitQuorum: 2 });
 ```
@@ -174,10 +174,10 @@ await db.createIndex('coll', { a: 1 }, { unique: true }, { commitQuorum: 2 });
 If your code builds one combined options object, split it before the call. Command options configure the `createIndexes` command itself: `commitQuorum`, `writeConcern`, `maxTimeMS`, `comment`, `session` and `readPreference` are the ones you are likely to pass. Everything else is an index option.
 
 ```ts
-// before (driver 7)
+// before (driver v7)
 await collection.createIndex(spec, combinedOptions);
 
-// after (driver 8)
+// after (driver v8)
 const { commitQuorum, writeConcern, maxTimeMS, comment, session, readPreference, ...indexOptions } =
   combinedOptions;
 await collection.createIndex(spec, indexOptions, {
