@@ -288,6 +288,8 @@ This variant pins two concepts for the app, and they need to be updated together
 - `VERSION` pins the MongoDB server that the tests run against
   - NOTE: value of "8.0" is not a pin, since it will resolve "8.0.x", and will be different depending on what versions are available. Use a full version like "8.0.26" or "v8.0-perf" to pin the server.
 
+When you move `SOURCE_REV` to a newer tag, move `VERSION` to the latest patch release of the server line that is available at that time (for example, `8.0.40` for `v8.0.0-alpha`). The tag brings the tests that existed when it was released, and those tests can rely on server features that older builds of the same line don't have. For example, the SDAM "Connection Pool Backpressure" prose test sets `ingressConnectionEstablishmentRateLimiterEnabled`, which 8.0.1 (`v8.0-perf`) doesn't support.
+
 The "BSON compatibility tests" variant DOES NOT run on pull requests by default. If you are making changes to the variant, they need to be tested by explicitly running them in Evergreen or with a manual patch:
 ```sh
 evergreen patch -u -y -f --browse -d "NODE-XXXX: <what changed>" -v "BSON compatibility tests" -t all
