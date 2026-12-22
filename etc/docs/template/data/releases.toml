@@ -1,4 +1,4 @@
-current = "7.10 Driver"
+current = "8.0 Driver"
 mongoDBManual = "https://www.mongodb.com/docs/drivers/node/"
 
 [[versions]]
@@ -9,8 +9,15 @@ usesMongoDBManual = true
 tag = "Next"
 
 [[versions]]
-version = "7.10 Driver"
+version = "8.0 Driver"
 status = "latest"
+api = "./8.0"
+usesMongoDBManual = true
+tag = "8.0"
+
+[[versions]]
+version = "7.10 Driver"
+status = "supported"
 api = "./7.10"
 usesMongoDBManual = true
 tag = "7.10"
