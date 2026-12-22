@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [8.0.0](https://github.com/mongodb/node-mongodb-native/compare/v8.0.0-alpha...v8.0.0) (2026-12-21)
+
+
+### Miscellaneous Chores
+
+* prepare for 8.0 release ([#5179](https://github.com/mongodb/node-mongodb-native/issues/5179)) ([9a28368](https://github.com/mongodb/node-mongodb-native/commit/9a283680411d673e38cff8b221312ebb97247784))
+
 ## [8.0.0-alpha](https://github.com/mongodb/node-mongodb-native/compare/v7.10.1...v8.0.0-alpha) (2026-12-17)
 
 
