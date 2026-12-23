@@ -1421,6 +1421,10 @@ describe('driver utils', function () {
       expect(truncateStringBytes('abcdefghi' + 'é', 10)).to.equal('abcdefghi');
     });
 
+    it('preserves a leading byte order mark', function () {
+      expect(truncateStringBytes('\uFEFF' + 'a'.repeat(10), 4)).to.equal('\uFEFFa');
+    });
+
     it('throws when the limit is negative', function () {
       expect(() => truncateStringBytes('abc', -1)).to.throw();
     });
