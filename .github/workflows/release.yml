@@ -82,7 +82,7 @@ jobs:
           evergreen_project: mongo-node-driver-next
           evergreen_commit: ${{ env.commit }}
 
-      - uses: mongodb-labs/drivers-github-tools/upload-s3-assets@99b1cbd729bc83bf7fc74e1b2a97fffad3d65d7b # v3.1.1
+      - uses: mongodb-labs/drivers-github-tools/upload-s3-assets@034ec34103f5a8080e19e09af25f0f6b7597bf8a # v3.2.0
         with:
           version: ${{ env.package_version }}
           product_name: mongodb
